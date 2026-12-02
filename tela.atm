@@ -201,7 +201,11 @@ task Digita (idx) {
     defer {
         mute rotulo()(false)
     }
-    await (if idx == 2 => Arbitro(true) => Rotulo(idx, true))
+    if idx == 2 {
+        await Arbitro(true)
+    } else {
+        await Rotulo(idx, true)
+    }
 }
 
 ;; The version of the program, at the top left of the total.
