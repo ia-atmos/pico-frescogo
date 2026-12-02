@@ -149,17 +149,66 @@ task Logo (ctx, img) {
     }
 }
 
-;; The name of the athlete `jog()`, in blue; in red, with a cursor, while it
-;; is typed.
-task Rotulo (ctx, jog) {
-    in <:tela> ctx, do {
+;; THE NAMES: of the athlete `idx` at its side (0 or 1), or of the referee
+;; (2), in a label of `ROTULOS`; while a name is typed, `Digita` silences its
+;; label, and shows it in red, with a cursor (`digita`).
+pin ROTULOS = tasks()
+
+task Rotulo (idx, digita) {
+    set pub = idx
+    val cor  = if digita => VERMELHO => AZUL
+    val fim  = if digita => "_" => ""
+    loop on :tela {
+        in <:tela> (if idx == G.zer => C.nome1 => C.nome2), do {
+            texto(NOMES@idx ++ fim, 0.5, 0.5, 0.65, cor, :C)
+        }
+    }
+}
+
+task Arbitro (digita) {
+    set pub = 2
+    val cor  = if digita => VERMELHO => CINZA
+    val fim  = if digita => "_" => ""
+    in <:tela> C.total, do {
         loop on :tela {
-            val j = jog()
-            if G.nome == j {
-                texto(NOMES@j ++ "_", 0.5, 0.5, 0.65, VERMELHO, :C)
-            } else {
-                texto(NOMES@j, 0.5, 0.5, 0.65, AZUL, :C)
+            val nome = NOMES@2 ++ fim
+            texto(nome, 0.5, 0.03, 0.055, cor, :N)
+            poe(IMG.apito, 0.5 - largura(nome, 0.055)/2 - 0.06, 0.055, 0.08)
+        }
+    }
+}
+
+;; The labels, for the whole program.
+task Rotulos () {
+    spawn @ROTULOS Rotulo(0, false)
+    spawn @ROTULOS Rotulo(1, false)
+    spawn @ROTULOS Arbitro(false)
+    await false
+}
+
+;; The name `idx` while it is typed, in place of its label.
+task Digita (idx) {
+    val func rotulo () {
+        var r = nil
+        loop _, t in ROTULOS {
+            if t.pub == idx {
+                set r = t
             }
+        }
+        r
+    }
+    mute <:tela> rotulo()(true)
+    defer {
+        mute rotulo()(false)
+    }
+    await (if idx == 2 => Arbitro(true) => Rotulo(idx, true))
+}
+
+;; The version of the program, at the top left of the total.
+task Versao () {
+    in <:tela> C.total, do {
+        loop on :tela {
+            texto("v" ++ VERSAO, 0.03, 0.02, 0.04, CINZA, :NW)
         }
     }
 }
@@ -171,18 +220,6 @@ task Centro () {
             if G.radar != nil {
                 poe(IMG.radar.sim, (if CONF.radar.lado == 0 => 0.03 => 0.97), 0.5, 0.25)
             }
-        }
-    }
-}
-
-;; The referee, at the top of the total, and the version at its left.
-task Arbitro () {
-    in <:tela> C.total, do {
-        loop on :tela {
-            texto("v" ++ VERSAO, 0.03, 0.02, 0.04, CINZA, :NW)
-            val nome = if G.nome == 2 => (NOMES@2 ++ "_") => NOMES@2
-            texto(nome, 0.5, 0.03, 0.055, (if G.nome == 2 => VERMELHO => CINZA), :N)
-            poe(IMG.apito, 0.5 - largura(nome, 0.055)/2 - 0.06, 0.055, 0.08)
         }
     }
 }
@@ -415,7 +452,7 @@ task Pisca (txt) {
 
 [
     C = C, IMG = IMG, desenha = desenha,
-    Grade = Grade, Logo = Logo, Rotulo = Rotulo, Centro = Centro, Arbitro = Arbitro,
+    Grade = Grade, Logo = Logo, Rotulos = Rotulos, Digita = Digita, Versao = Versao, Centro = Centro,
     Luz = Luz, Relogio = Relogio, Recorde = Recorde, Ultimos = Ultimos, Seta = Seta,
     Descanso = Descanso, Quedas = Quedas, Pontos = Pontos,
     Aviso = Aviso, SemRadar = SemRadar, Pisca = Pisca,

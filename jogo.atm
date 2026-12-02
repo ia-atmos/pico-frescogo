@@ -15,7 +15,6 @@ pin CONF = []
 pin G = [
     now    = 0,         ;; the time, in milliseconds
     micros = 0,         ;; the time, in microseconds
-    nome   = nil,       ;; the name being typed: 0=esq, 1=dir, 2=arbitro
     radar  = nil,       ;; the serial line of the radar, or nil
     livres = [],        ;; the commands that need not be held (in the pre-game)
     auto   = false,     ;; the automatic mode: a fall after a silence of the

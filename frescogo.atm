@@ -173,11 +173,8 @@ func desfaz () {
 
 ;; A name, typed until ENTER.
 task Nome (idx) {
-    set G.nome   = idx
     set NOMES@idx = ""
-    defer {
-        set G.nome = nil
-    }
+    spawn tela.Digita(idx)
     loop {
         val e = await :key.dn
         val c = letra(e)
@@ -605,10 +602,9 @@ do {
 ;; the regions of the screen that are always there
 spawn tela.Logo(tela.C.logo1, tela.IMG.logos@0)
 spawn tela.Logo(tela.C.logo2, tela.IMG.logos@1)
-spawn tela.Rotulo(tela.C.nome1, \{ G.zer })
-spawn tela.Rotulo(tela.C.nome2, \{ G.one })
+spawn tela.Rotulos()             ;; the names
 spawn tela.Centro()
-spawn tela.Arbitro()
+spawn tela.Versao()
 spawn tela.Luz()                 ;; of the automatic mode
 spawn tela.Grade()               ;; over all
 spawn Teclas()          ;; the commands of the referee
