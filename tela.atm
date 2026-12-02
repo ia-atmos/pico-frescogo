@@ -258,10 +258,11 @@ task Recorde (abaixo) {
 
 ;; The light of the automatic mode, by the referee: green when it is on, and
 ;; dark when it is off.
-task Luz () {
+task Luz (ligado) {
+    val cor = if ligado => ['!', r=0, g=150, b=0] => cinza(60)
     in <:tela> C.total, do {
         loop on :tela {
-            disco(0.83, 0.067, 0.053, (if G.auto => ['!', r=0, g=150, b=0] => cinza(60)))
+            disco(0.83, 0.067, 0.053, cor)
         }
     }
 }

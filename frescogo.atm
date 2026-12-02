@@ -239,11 +239,11 @@ task PreJogo () {
 }
 
 ;; Between sequences, until the serve. Evaluates to how it was served:
-;; `:tecla` (the referee, CTRL-UP), `:auto` (the automatic mode, a while
-;; after a fall, if `auto`), or nil (the falls that the referee added,
+;; `:tecla` (the referee, CTRL-UP), `:auto` (the automatic mode, if it is on,
+;; a while after a fall: `queda` if this serve comes after one), or nil (the falls that the referee added,
 ;; CTRL-=, took the time that was left). Meanwhile, the referee may undo the
 ;; last sequence (CTRL-BACKSPACE).
-task Saque (auto) {
+task Saque (queda) {
     val ok, saque = watching :quadro until J.restante <= 0 {
         par :any {
             loop {
@@ -254,11 +254,10 @@ task Saque (auto) {
             }
             :tecla
         } with {
-            if !auto {
+            if !queda {
                 await false
             }
-            val resaque = CONF.radar.resaque * 1ms
-            await resaque
+            await :auto.saque
             :auto
         }
     }
@@ -295,7 +294,7 @@ task Leitor.Radar (_) {
     loop on :radar.vez {
         val r = radar.radar()
         if r != :silencio {
-            set G.ultima = G.now      ;; a reading that is not silence
+            emit @:global :leitura    ;; a reading that is not silence
         }
         if type(r) == :table {
             set r.t = G.now
@@ -313,7 +312,7 @@ task Leitor.Teclado (ultimo) {
     pin setas = tasks()
     loop e on :key.dn until ((!e.ctrl) && X.in(e.key, ["Left", "Right"])) {
         spawn @setas tela.Seta(e.key == "Left")
-        set G.ultima = G.now
+        emit @:global :leitura
         if ultimo.t != nil {
             val dt  = G.now - ultimo.t
             val kmh = if dt <= 0 => CONF.manual.maxima => min(CONF.manual.maxima, 36 * CONF.manual.distancia // dt)
@@ -395,7 +394,7 @@ task Sequencia (tecla) {
             if g == :arbitro {
                 toca(CONF.som.arbitro)
                 set crono.arbitro = true
-                set G.ultima      = G.now     ;; the silence counts from here
+                emit @:global :leitura        ;; the silence counts from here
                 jogo_calc()
             } else {
                 golpe(seq, g)
@@ -407,8 +406,8 @@ task Sequencia (tecla) {
                     golpe(seq, h)
                 }
             } with {
-                ;; in the automatic mode: 3.5 seconds with no reading
-                await :quadro until (G.auto && (G.now >= (G.ultima + CONF.radar.silencio)))
+                ;; the automatic mode: 3.5 seconds with no reading
+                await :auto.queda
                 :queda
             } with {
                 ;; the clock runs between the hits
@@ -445,10 +444,11 @@ task Jogo (regioes) {
                 break
             }
             som(:queda)
+            emit @:global :queda        ;; for the automatic mode
         }
 
         ;; after a fall, the automatic mode serves by itself
-        set saque = par :any { await Saque(G.auto && (fim == :queda)) } with { await Parado() }
+        set saque = par :any { await Saque(fim == :queda) } with { await Parado() }
         until saque == nil
     }
 }
@@ -581,6 +581,45 @@ task Esquenta () {
 }
 
 
+;; THE AUTOMATIC MODE, on and off by CTRL-A: while it is on, its light is
+;; green; `radar.silencio` ms with no reading (`:leitura`, of the readers,
+;; or the serve of the referee) is a fall (`:auto.queda`, which a sequence
+;; takes in its hits); and `radar.resaque` ms after a fall (`:queda`) is a
+;; serve (`:auto.saque`, which `Saque` takes if it comes after a fall).
+task Automatico () {
+    loop {
+        watching :comando until (it.key == "A") {          ;; off
+            await tela.Luz(false)
+        }
+        watching :comando until (it.key == "A") {          ;; on
+            spawn tela.Luz(true)
+            val silencio = CONF.radar.silencio * 1ms
+            val resaque  = CONF.radar.resaque  * 1ms
+            par {
+                loop {
+                    val ok = watching :leitura {
+                        await silencio
+                    }
+                    if ok {
+                        emit @:global :auto.queda
+                        await :leitura
+                    }
+                }
+            } with {
+                loop {
+                    await :queda
+                    val ok = watching :queda {
+                        await resaque
+                    }
+                    if ok {
+                        emit @:global :auto.saque
+                    }
+                }
+            }
+        }
+    }
+}
+
 ;; ----------------------------------------------------------------------------
 ;; MAIN
 ;; ----------------------------------------------------------------------------
@@ -607,7 +646,7 @@ spawn tela.Logo(tela.C.logo2, tela.IMG.logos@1)
 spawn tela.Rotulos()             ;; the names
 spawn tela.Centro()
 spawn tela.Versao()
-spawn tela.Luz()                 ;; of the automatic mode
+spawn Automatico()
 spawn tela.Grade()               ;; over all
 
 ;; The keys go to the commands of the referee, and to the pre-game, which
@@ -632,10 +671,6 @@ spawn {
 spawn {
     loop e on :comando {
         val r = match e.key {
-            "A" => {                                    ;; the automatic mode
-                set G.auto   = !G.auto
-                set G.ultima = G.now
-            }
             "I" => {                                    ;; the athletes change sides
                 set G.inv = !G.inv
                 set G.zer = 1 - G.zer
