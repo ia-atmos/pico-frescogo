@@ -220,7 +220,7 @@ func _jogo_lado (jog) {
             }
         }
     }
-    vector.sort(kmhs, \(a,b) { a > b })
+    vector.sort(kmhs, \(x,y) { x > y })
 
     val N = min(conf_ataques(jog), #kmhs)
     var soma   = 0
