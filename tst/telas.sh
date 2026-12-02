@@ -26,7 +26,7 @@ cd "$(dirname "$0")/.." || exit 1
 ATMOS="${ATMOS:-../lang}"
 OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT
-"$ATMOS/atmos" --build "$OUT/build" -o "$OUT/frescogo" frescogo.atm || exit 1      # built once
+"$ATMOS/atmos" ${FRESCOGO_ASAN:+--debug=asan} --emit=exe:"$OUT/frescogo" frescogo.atm || exit 1      # built once
 [ -n "$1" ] && mkdir -p "$1"
 
 err=0

@@ -22,7 +22,7 @@ cd "$(dirname "$0")/.." || exit 1
 ATMOS="${ATMOS:-../lang}"
 OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT
-"$ATMOS/atmos" --build "$OUT/build" -o "$OUT/frescogo" frescogo.atm || exit 1      # built once
+"$ATMOS/atmos" ${FRESCOGO_ASAN:+--debug=asan} --emit=exe:"$OUT/frescogo" frescogo.atm || exit 1      # built once
 (cd oracle && unset JAVA_TOOL_OPTIONS && mkdir -p build && javac -nowarn -Xlint:none -d build Oracle.java 2>/dev/null) || exit 1
 
 err=0

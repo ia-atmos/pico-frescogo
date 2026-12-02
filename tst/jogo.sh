@@ -8,7 +8,7 @@ trap 'rm -rf "$BIN"' EXIT
 # the compiler: a checkout of https://github.com/ia-atmos/lang, built, beside
 # this one (or ATMOS=<dir>)
 ATMOS="${ATMOS:-../lang}"
-"$ATMOS/atmos" --build "$BIN/build" -o "$BIN/jogo" tst/jogo.atm || exit 1
+"$ATMOS/atmos" ${FRESCOGO_ASAN:+--debug=asan} --emit=exe:"$BIN/jogo" tst/jogo.atm || exit 1
 
 err=0
 # `tst/jogo/` has what the original does not do: it has no oracle, and its
