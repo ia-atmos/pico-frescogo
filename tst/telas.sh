@@ -21,10 +21,12 @@ if [ "$1" = "-w" ]; then
 fi
 
 cd "$(dirname "$0")/.." || exit 1
-ATMOS=.deps/env-pico/atmos-pico
+# the compiler: a checkout of https://github.com/ia-atmos/lang, built, beside
+# this one (or ATMOS=<dir>); pico comes by `frescogo.cfg`
+ATMOS="${ATMOS:-../lang}"
 OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT
-$ATMOS -o "$OUT/frescogo" frescogo.atm || exit 1      # built once
+"$ATMOS/atmos" --build "$OUT/build" -o "$OUT/frescogo" frescogo.atm || exit 1      # built once
 [ -n "$1" ] && mkdir -p "$1"
 
 err=0

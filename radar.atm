@@ -11,6 +11,12 @@
 ;; in the bit 1 of the 8th one (0=the ball goes away from the radar, 1=it
 ;; comes), and the speed in the 9th to the 12th, in tenths of km/h.
 
+val jogo   = import "jogo.atm"
+val serial = import "serial.atm"
+val CONF   = jogo.CONF
+val G      = jogo.G
+val max    = jogo.max
+
 val RADAR_OUT = os.getenv("FRESCOGO_RADAR") || "radar.txt"      ;; the log
 
 func radar_out (msg) {
@@ -19,7 +25,7 @@ func radar_out (msg) {
 }
 
 func radar_clear () {
-    serial.clear(RADAR)
+    serial.clear(G.radar)
 }
 
 ;; The state of the filter, which lasts from a sequence to the next one.
@@ -56,14 +62,14 @@ func seta (dir) {
 func radar () {
     ;; about 40 to 50 packets per second (20 to 25 ms each)
     loop {
-        until serial.byte(RADAR) == 0x88        ;; the first byte of a packet
+        until serial.byte(G.radar) == 0x88        ;; the first byte of a packet
     }
-    val s = serial.bytes(RADAR, 22)
+    val s = serial.bytes(G.radar, 22)
 
     val kmh = tonumber(string.sub(s, 8, 11)) || 0      ;; in tenths
     val dir = if kmh == 0 => -1 => ((string.byte(s, 7) >> 1) & 0x01)
 
-    val agora = string.format("[%04d]", NOW // 100)
+    val agora = string.format("[%04d]", G.now // 100)
     if kmh != 0 {
         radar_out(string.format("%s %s %03d", agora, seta(dir), kmh))
     }
@@ -82,7 +88,7 @@ func radar () {
     ;; too soon after the last hit: `oposi` for a hit of the other side,
     ;; which is expected; `igual` for one of the same side
     val espera = if dir == R.proximo => CONF.radar.oposi => CONF.radar.igual
-    if NOW < (R.t + espera) {
+    if G.now < (R.t + espera) {
         return if vel == 0 => :silencio => :duvida
     }
 
@@ -95,7 +101,7 @@ func radar () {
     set R.kmh = vel
     if vel != 0 {
         set R.proximo = 1 - dir
-        set R.t       = NOW
+        set R.t       = G.now
     }
     set nova.dir = -1       ;; the next hit needs new readings
 
@@ -106,3 +112,5 @@ func radar () {
         else   => :golpe [jog=(if dir == 1 => (1 - CONF.radar.lado) => CONF.radar.lado), kmh=v]
     }
 }
+
+[radar=radar, radar_clear=radar_clear, radar_out=radar_out, RADAR_OUT=RADAR_OUT]

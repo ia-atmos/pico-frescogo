@@ -4,9 +4,10 @@
 ;; of a presentation is a hierarchy of tasks, and each state is a place in
 ;; the code. Here with the changes of the rule since v4.1.0, which the branch
 ;; `4.1` does not have; the branch `fidelity` has the port that is one to one
-;; with the original (see `PORT.md`). Built and run with `atmos-pico`:
+;; with the original (see `PORT.md`). Run, with the compiler beside this
+;; repository and pico by `frescogo.cfg`:
 ;;
-;;      make run
+;;      ../lang/atmos frescogo
 ;;
 ;; For the tests, with no person (see `tst/`):
 ;;
@@ -19,8 +20,18 @@
 ;;                              the configuration (a file of packets, or a
 ;;                              path that does not exist, for no radar)
 
-include "jogo.atm"
-include "serial.atm"
+val jogo   = import "jogo.atm"
+val serial = import "serial.atm"
+val CONF   = jogo.CONF
+val G      = jogo.G
+val J      = jogo.J
+val E      = jogo.E
+val NOMES  = jogo.NOMES
+val min    = jogo.min
+val max    = jogo.max
+val nf     = jogo.nf
+val jogo_calc      = jogo.jogo_calc
+val esquenta_resta = jogo.esquenta_resta
 
 ```:prelude.c
 #include <sys/stat.h>
@@ -38,42 +49,32 @@ static const char* fresco_ts (void) {
 val TRACE = os.getenv("FRESCOGO_TRACE") != nil
 val REL   = os.getenv("FRESCOGO_REL") || "relatorios"
 
-;; The state of the program, apart from the game (`J`, in `jogo.atm`).
-pin G = [
-    livres = [],        ;; the commands that need not be held (in the pre-game)
-    auto   = false,     ;; the automatic mode: a fall after a silence of the
-    ultima = 0,         ;; radar, since this time (its last reading)
-    inv    = false,     ;; the athletes changed sides
-    zer    = 0,         ;; the side of the first athlete
-    one    = 1,         ;; the side of the second one
-    micros = 0,         ;; the time, in microseconds
-]
 
-conf_load(os.getenv("FRESCOGO_CONF") || "data/conf.atm")
+jogo.conf_load(os.getenv("FRESCOGO_CONF") || "data/conf.atm")
 
 ;; ----------------------------------------------------------------------------
 ;; TIME
 ;; ----------------------------------------------------------------------------
 
-;; `NOW` is the time since the start, in milliseconds, which the clock of
+;; `G.now` is the time since the start, in milliseconds, which the clock of
 ;; pico advances: once per frame, and also at the instant of each timer that
 ;; expires in between.
 
 spawn {
     loop dt on :clock {
         set G.micros = G.micros + dt
-        set NOW      = G.micros // 1000
+        set G.now      = G.micros // 1000
     }
 }
 
 func trace (msg) {
     if TRACE {
-        print("[" ++ nf(NOW,6) ++ "] " ++ msg)
+        print("[" ++ nf(G.now,6) ++ "] " ++ msg)
     }
 }
 
-include "tela.atm"
-include "radar.atm"
+val tela  = import "tela.atm"
+val radar = import "radar.atm"
 
 ;; ----------------------------------------------------------------------------
 ;; SOUNDS
@@ -169,11 +170,11 @@ func desfaz () {
 
 ;; A name, typed until ENTER.
 task Nome (idx) {
-    set ESTADO = :nome
-    set NOME   = idx
+    set G.estado = :nome
+    set G.nome   = idx
     set NOMES@idx = ""
     defer {
-        set NOME = nil
+        set G.nome = nil
     }
     loop {
         val e = await :key.dn
@@ -201,10 +202,10 @@ task PreJogo () {
     defer {
         set G.livres = []
     }
-    spawn Aviso("PRÉ-JOGO")
-    pin ausente = if RADAR == nil => spawn SemRadar() => nil
+    spawn tela.Aviso("PRÉ-JOGO")
+    pin ausente = if G.radar == nil => spawn tela.SemRadar() => nil
     loop {
-        set ESTADO = :prejogo
+        set G.estado = :prejogo
         val e = await :comando until X.in(it.key, ["Up", "0", "1", "2"])
         match e.key {
             "1"  => await Nome(0)
@@ -221,7 +222,7 @@ task PreJogo () {
 ;; CTRL-=, took the time that was left). Meanwhile, the referee may undo the
 ;; last sequence (CTRL-BACKSPACE).
 task Saque (auto) {
-    set ESTADO = :ocioso
+    set G.estado = :ocioso
     val ok, saque = watching :quadro until J.restante <= 0 {
         par :any {
             loop {
@@ -257,12 +258,12 @@ pin Leitor = []
 ;; The radar: one reading per frame.
 task Leitor.Radar (_) {
     loop on :radar.vez {
-        val r = radar()
+        val r = radar.radar()
         if r != :silencio {
-            set G.ultima = NOW      ;; a reading that is not silence
+            set G.ultima = G.now      ;; a reading that is not silence
         }
         if type(r) == :table {
-            set r.t = NOW
+            set r.t = G.now
             emit @:parent r
         }
     }
@@ -276,14 +277,14 @@ task Leitor.Radar (_) {
 task Leitor.Teclado (ultimo) {
     pin setas = tasks()
     loop e on :key.dn until ((!e.ctrl) && X.in(e.key, ["Left", "Right"])) {
-        spawn @setas Seta(e.key == "Left")
-        set G.ultima = NOW
+        spawn @setas tela.Seta(e.key == "Left")
+        set G.ultima = G.now
         if ultimo.t != nil {
-            val dt  = NOW - ultimo.t
+            val dt  = G.now - ultimo.t
             val kmh = if dt <= 0 => CONF.manual.maxima => min(CONF.manual.maxima, 36 * CONF.manual.distancia // dt)
             emit @:parent :golpe [t=ultimo.t, jog=ultimo.jog, kmh=kmh]
         }
-        set ultimo.t   = NOW
+        set ultimo.t   = G.now
         set ultimo.jog = if e.key == "Left" => G.zer => G.one
     }
 }
@@ -293,20 +294,20 @@ task Leitor.Teclado (ultimo) {
 ;; undid the serve). `tecla` if the referee served (CTRL-UP), and not the
 ;; automatic mode.
 task Sequencia (tecla) {
-    set ESTADO  = :seq.espera
-    set J.saque = NOW
+    set G.estado  = :seq.espera
+    set J.saque = G.now
     val seq   = vector.insert(J.seqs, [])
     val crono = vector.insert(J.cronos, [arbitro=false])
-    spawn Ultimos(seq)
+    spawn tela.Ultimos(seq)
     som(:saque)
-    if RADAR != nil {
-        radar_clear()
+    if G.radar != nil {
+        radar.radar_clear()
     }
     jogo_calc()
 
     ;; the reader of the hits, while the sequence goes on
     val ultimo = [t=nil, jog=nil]
-    pin leitor = spawn (if RADAR != nil => Leitor.Radar => Leitor.Teclado)(ultimo)
+    pin leitor = spawn (if G.radar != nil => Leitor.Radar => Leitor.Teclado)(ultimo)
 
     val fim = par :any {
         ;; the referee marks the fall
@@ -333,20 +334,20 @@ task Sequencia (tecla) {
             await :golpe until it.kmh >= CONF.radar.saque
         }
         if g == :desfeita {
-            set ESTADO = :ocioso
+            set G.estado = :ocioso
             remove_seq()              ;; this sequence, and the one before it
             desfaz()
             jogo_calc()
             :desfeita
         } else {
             ;; what the serve took beyond 5 seconds comes out of the rest
-            set crono.t = if g == :arbitro => NOW => g.t
+            set crono.t = if g == :arbitro => G.now => g.t
             set J.descanso = J.descanso + max(0, crono.t - J.saque - (CONF.tempos.saque * 1000))
-            set ESTADO  = :seq.golpes
+            set G.estado  = :seq.golpes
             if g == :arbitro {
                 toca(CONF.som.arbitro)
                 set crono.arbitro = true
-                set G.ultima      = NOW     ;; the silence counts from here
+                set G.ultima      = G.now     ;; the silence counts from here
                 jogo_calc()
             } else {
                 golpe(seq, g)
@@ -359,7 +360,7 @@ task Sequencia (tecla) {
                 }
             } with {
                 ;; in the automatic mode: 3.5 seconds with no reading
-                await :quadro until (G.auto && (NOW >= (G.ultima + CONF.radar.silencio)))
+                await :quadro until (G.auto && (G.now >= (G.ultima + CONF.radar.silencio)))
                 :queda
             }
         }
@@ -379,14 +380,14 @@ task Sequencia (tecla) {
 ;; which outlive the game.
 task Jogo (regioes) {
     await PreJogo()
-    spawn @regioes Quedas()     ;; in the middle, after the pre-game
+    spawn @regioes tela.Quedas()     ;; in the middle, after the pre-game
     var saque = :tecla
     loop {
         val fim = await Sequencia(saque == :tecla)
         until fim == :tempo
 
         if fim == :queda {
-            set ESTADO = :ocioso
+            set G.estado = :ocioso
             set J.quedas = J.quedas + 1
             jogo_calc()
             if J.restante <= 0 {        ;; the fall took the time that was left
@@ -405,13 +406,13 @@ task Jogo (regioes) {
 ;; The end of a presentation: the screen, and then its picture, the report,
 ;; and a line of `resultados.csv`.
 func termina () {
-    set ESTADO = :fim
+    set G.estado = :fim
     som(:fim)
     if J.total > CONF.tela.recorde {
         set CONF.tela.recorde = J.total
     }
     jogo_calc()
-    desenha()
+    tela.desenha()
     pico.output.draw.layers()       ;; the panels, on the window
 
     val ts = os.getenv("FRESCOGO_TS") || `:string fresco_ts()`
@@ -422,7 +423,7 @@ func termina () {
 
     do {
         pin f = io.open(nome ++ ".txt", "w")
-        io.write(f, jogo_relatorio(ts), "\n")
+        io.write(f, jogo.jogo_relatorio(ts), "\n")
     }
 
     do {
@@ -432,7 +433,7 @@ func termina () {
             pico.quit()
             return
         }
-        io.write(f, jogo_csv(ts))
+        io.write(f, jogo.jogo_csv(ts))
     }
 }
 
@@ -441,40 +442,40 @@ task Apresentacao () {
     set J.descanso = 0
     set J.quedas   = 0
     set J.manual   = 0
-    set J.inicio   = NOW
+    set J.inicio   = G.now
     vector.clear(J.seqs)
     vector.clear(J.cronos)
-    set ESTADO = :ocioso
+    set G.estado = :ocioso
     jogo_calc()             ;; nothing is left of the last presentation
     som(:reinicio)
 
     ;; its regions of the screen
     pin regioes = tasks()
-    spawn Pontos()
-    spawn Recorde(\{ J.total < CONF.tela.recorde })
+    spawn tela.Pontos()
+    spawn tela.Recorde(\{ J.total < CONF.tela.recorde })
 
     ;; the warnings: `aviso` seconds left, each time a sequence crosses them, and
     ;; the rest that ran out
     spawn {
         loop {
-            await :quadro until ((ESTADO ?? :seq) && (J.restante >  CONF.tempos.aviso))
-            await :quadro until ((ESTADO ?? :seq) && (J.restante <= CONF.tempos.aviso))
+            await :quadro until ((G.estado ?? :seq) && (J.restante >  CONF.tempos.aviso))
+            await :quadro until ((G.estado ?? :seq) && (J.restante <= CONF.tempos.aviso))
             som(:aviso)
         }
     }
     spawn {
-        await :quadro until descanso_resta() < 0
+        await :quadro until jogo.descanso_resta() < 0
         som(:aviso)
     }
 
     ;; CTRL-S ends it at any moment
     watching :comando until (it.key == "S") {
-        spawn Relogio(\{ max(0, J.mostra) }, false)
-        spawn Descanso(false)
+        spawn tela.Relogio(\{ max(0, J.mostra) }, false)
+        spawn tela.Descanso(false)
         await Jogo(regioes)
     }
-    spawn Relogio(\{ max(0, J.mostra) }, true)      ;; red, at the end
-    spawn Descanso(true)
+    spawn tela.Relogio(\{ max(0, J.mostra) }, true)      ;; red, at the end
+    spawn tela.Descanso(true)
 
     ;; and saves it again, later
     loop {
@@ -490,30 +491,30 @@ task Esquenta () {
     som(:reinicio)
 
     ;; its regions of the screen
-    spawn Recorde(\{ false })
+    spawn tela.Recorde(\{ false })
 
     ;; CTRL-S ends it at any moment
     watching :comando until (it.key == "S") {
-        spawn Relogio(esquenta_resta, false)
+        spawn tela.Relogio(esquenta_resta, false)
 
         await PreJogo()
-        spawn Pisca("AQUECIMENTO")      ;; in the middle, after the pre-game
+        spawn tela.Pisca("AQUECIMENTO")      ;; in the middle, after the pre-game
 
-        set ESTADO   = :esquenta
-        set E.inicio = NOW
+        set G.estado   = :esquenta
+        set E.inicio = G.now
         som(:saque)
-        if RADAR != nil {
-            radar_clear()
+        if G.radar != nil {
+            radar.radar_clear()
         }
         val ultimo = [t=nil, jog=nil]
-        pin leitor = spawn (if RADAR != nil => Leitor.Radar => Leitor.Teclado)(ultimo)
-        spawn Ultimos(E.golpes)
+        pin leitor = spawn (if G.radar != nil => Leitor.Radar => Leitor.Teclado)(ultimo)
+        spawn tela.Ultimos(E.golpes)
         spawn {
             await :quadro until esquenta_resta() <= CONF.tempos.aviso
             som(:aviso)
         }
 
-        func golpe_e (g) {
+        val func golpe_e (g) {
             vector.insert(E.golpes, [t=g.t, jog=g.jog, kmh=g.kmh])
             som_golpe(g.kmh)
         }
@@ -525,8 +526,8 @@ task Esquenta () {
         }
     }
 
-    set ESTADO = :fim
-    spawn Relogio(esquenta_resta, true)             ;; red, at the end
+    set G.estado = :fim
+    spawn tela.Relogio(esquenta_resta, true)             ;; red, at the end
     som(:fim)
     await false
 }
@@ -562,27 +563,27 @@ task Teclas () {
 do {
     val porta = os.getenv("FRESCOGO_SERIAL") || (if CONF.radar.serial == "" => serial.last() => CONF.radar.serial)
     if porta != nil {
-        set RADAR = serial.open(porta)
+        set G.radar = serial.open(porta)
     }
-    if RADAR == nil {
+    if G.radar == nil {
         print("Erro na comunicação com o radar:")
         print(porta || "(nenhuma porta serial)")
     } else {
-        pin f = io.open(RADAR_OUT, "w")
+        pin f = io.open(radar.RADAR_OUT, "w")
     }
 }
 
 ;; A presentation or a warm-up, one after the other: CTRL-R starts a new
 ;; presentation, and CTRL-E a warm-up, at any moment.
 ;; the regions of the screen that are always there
-spawn Logo(C.logo1, IMG.logos@0)
-spawn Logo(C.logo2, IMG.logos@1)
-spawn Rotulo(C.nome1, \{ G.zer })
-spawn Rotulo(C.nome2, \{ G.one })
-spawn Centro()
-spawn Arbitro()
-spawn Luz()                 ;; of the automatic mode
-spawn Grade()               ;; over all
+spawn tela.Logo(tela.C.logo1, tela.IMG.logos@0)
+spawn tela.Logo(tela.C.logo2, tela.IMG.logos@1)
+spawn tela.Rotulo(tela.C.nome1, \{ G.zer })
+spawn tela.Rotulo(tela.C.nome2, \{ G.one })
+spawn tela.Centro()
+spawn tela.Arbitro()
+spawn tela.Luz()                 ;; of the automatic mode
+spawn tela.Grade()               ;; over all
 spawn Teclas()          ;; the commands of the referee
 
 spawn {
@@ -604,7 +605,7 @@ spawn {
         val r = match e.key {
             "A" => {                                    ;; the automatic mode
                 set G.auto   = !G.auto
-                set G.ultima = NOW
+                set G.ultima = G.now
             }
             "I" => {                                    ;; the athletes change sides
                 set G.inv = !G.inv
@@ -628,5 +629,5 @@ loop on :draw {
     emit :radar.vez
     emit :quadro
     jogo_calc()
-    desenha()
+    tela.desenha()
 }

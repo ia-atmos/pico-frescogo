@@ -3,6 +3,6 @@ relatorios/
 *.swp
 application.*/
 *win64*
-.deps/
 radar.txt
-/frescogo
+/build/
+.deps/

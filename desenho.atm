@@ -113,3 +113,10 @@ func figura (path, alpha) {
 func poe (img, x, y, h) {
     pico.output.draw.layer(img.layer, ['%', x=x, y=y, w=larg(h)*img.r, h=h, anchor=:C])
 }
+
+[
+    BRANCO = BRANCO, PRETO = PRETO, VERMELHO = VERMELHO, AZUL = AZUL, cinza = cinza,
+    larg = larg, caixa = caixa, traco_h = traco_h, traco_v = traco_v, disco = disco,
+    linha = linha, fonte = fonte, largura = largura, texto = texto,
+    figura = figura, poe = poe,
+]

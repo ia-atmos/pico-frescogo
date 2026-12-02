@@ -151,3 +151,5 @@ func serial.clear (fd) {
 func serial.close (fd) {
     `close((int)a_dbl($fd));`
 }
+
+serial

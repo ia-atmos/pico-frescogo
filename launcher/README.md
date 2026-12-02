@@ -4,5 +4,5 @@
 - Right-click no ícone e selecionar "Allow Launching".
 - Criar link para `relatorios/`.
 
-O `frescogo.sh` roda o placar em Atmos (`make frescogo`, na raiz do
-repositório, e depois `./frescogo`). Ver `PORT.md`.
+O `frescogo.sh` roda o placar em Atmos (`../lang/atmos frescogo`, na raiz
+do repositório, com o `lang` e o `env-pico` ao lado dele). Ver `PORT.md`.

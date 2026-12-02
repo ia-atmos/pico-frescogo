@@ -47,12 +47,24 @@ not the reference.
 
 ## Build and run
 
+The compiler and pico are checkouts beside this one: `frescogo.cfg` gives
+pico to the build (`../env-pico/`), and the scoreboard runs with the
+compiler.
+
 ```
 sudo apt-get install libsdl2-dev libsdl2-image-dev libsdl2-mixer-dev libsdl2-ttf-dev libsdl2-gfx-dev
-make            # fetches the compiler and pico at fixed commits, in .deps/
-make run
-make test       # needs a JDK and xvfb-run
+git clone https://github.com/ia-atmos/lang
+git clone https://github.com/ia-atmos/env-pico
+git clone https://github.com/ia-atmos/pico-frescogo
+make -C lang
+cd pico-frescogo
+../lang/atmos frescogo          # FRESCOGO_SERIAL=/nenhuma: with no radar
+tst/run.sh                      # the tests: needs a JDK and xvfb-run
 ```
+
+The program is made of closed modules (`import`): `frescogo.atm` (the flow),
+`jogo.atm` (the score, and the state that the others share), `tela.atm`
+(the screen), `desenho.atm`, `radar.atm`, `serial.atm`.
 
 ## Operation
 
@@ -87,8 +99,8 @@ each fall (since v4.1.0, `#6`).
 The report, a picture of the screen, and a line of `resultados.csv` go to
 `relatorios/`; with a radar, its readings go to `radar.txt`.
 
-`launcher/` has an icon for the desktop, which runs `make frescogo` and
-`./frescogo`.
+`launcher/` has an icon for the desktop, which runs `../lang/atmos
+frescogo`.
 
 ## The radar
 
@@ -108,7 +120,7 @@ the device. Windows is left out.
 
 What only the author can do. Each step says what to look for.
 
-1. `make` and `make frescogo`, then `make test` (about 10 minutes): all `ok`.
+1. `tst/run.sh` (about 10 minutes): all `ok`.
 2. Connect the radar, configured as `radar.md` says. Check its port
    (`ls /dev/ttyUSB*`) and that the user may read it (the group `dialout`).
    Leave `radar.serial = ""`, or write the port in `data/conf.atm`.
@@ -129,4 +141,4 @@ What only the author can do. Each step says what to look for.
    of the csv. Compare the hits of the report with what was played.
 8. If something differs from what v4.1.0 does with the same radar, the
    branch `fidelity` is the port that is one to one: try the same there
-   (`git checkout fidelity && make run`), and tell which of the two differs.
+   (`git checkout fidelity`, which is built with the `Makefile` of that branch: `make run`), and tell which of the two differs.

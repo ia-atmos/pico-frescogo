@@ -3,9 +3,13 @@
 ;;
 ;;      tst/jogo.sh
 
-include "../jogo.atm"
+val jogo = import "../jogo.atm"
+val J     = jogo.J
+val G     = jogo.G
+val CONF  = jogo.CONF
+val NOMES = jogo.NOMES
 
-conf_load("data/conf.atm")
+jogo.conf_load("data/conf.atm")
 
 ;; A field of `conf.json`, as the original names it, and its path in
 ;; `data/conf.atm`.
@@ -31,9 +35,9 @@ func conf (key, v) {
     set t@(c@(#c-1)) = if key == "lado_radar" => (tonumber(v) - 1) => tonumber(v)
 }
 
-;; The states, as the original names them (`ESTADO` and `ESTADO_JOGANDO`).
+;; The states, as the original names them (`G.estado` and `ESTADO_JOGANDO`).
 func estado (e, j) {
-    set ESTADO = ifs {
+    set G.estado = ifs {
         e == "terminado" => :fim
         e == "digitando" => :nome
         e != "jogando"   => :ocioso
@@ -44,16 +48,16 @@ func estado (e, j) {
 
 func atleta (i) {
     val a = J.atletas@i
-    a.pontos ++ "," ++ a.golpes ++ "," ++ a.media ++ "," ++ a.min ++ "," ++ a.max ++ "/" ++ conf_ataques(i)
+    a.pontos ++ "," ++ a.golpes ++ "," ++ a.media ++ "," ++ a.min ++ "," ++ a.max ++ "/" ++ jogo.conf_ataques(i)
 }
 
 func print_calc () {
-    val ps = jogo_equ()
+    val ps = jogo.jogo_equ()
     io.write("calc" ++
         " tempo="  ++ J.passado ++ "," ++ J.restante ++ "," ++ J.mostra ++
         " total="  ++ J.total ++
         " equ="    ++ ps@0 ++ "," ++ ps@1 ++
-        " desconto=" ++ jogo_desconto() ++
+        " desconto=" ++ jogo.jogo_desconto() ++
         " jog0="   ++ atleta(0) ++
         " jog1="   ++ atleta(1) ++ "\n")
 }
@@ -69,13 +73,13 @@ loop {
     }
     match w@0 {
         "conf"     => conf(w@1, w@2)
-        "radar"    => set RADAR = if w@1 == "1" => true => nil
+        "radar"    => set G.radar = if w@1 == "1" => true => nil
         "inicio"   => set J.inicio = tonumber(w@1)
         "estado"   => {
             set jogando = w@2 || jogando
             estado(w@1, jogando)
         }
-        "now"      => set NOW = tonumber(w@1)
+        "now"      => set G.now = tonumber(w@1)
         "nome"     => set NOMES@(tonumber(w@1)) = w@2
         "seq"      => {
             vector.insert(J.seqs, [])
@@ -94,10 +98,10 @@ loop {
         "manual"   => set J.manual = tonumber(w@1)
         "descanso" => set J.descanso = tonumber(w@1)
         "calc"     => {
-            jogo_calc()
+            jogo.jogo_calc()
             print_calc()
         }
-        "report"   => io.write(jogo_relatorio(w@1))
+        "report"   => io.write(jogo.jogo_relatorio(w@1))
         else       => throw "invalid command : " ++ w@0
     }
 }

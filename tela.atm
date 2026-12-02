@@ -17,7 +17,33 @@
 ;; the program, of a presentation, of a warm-up, or of a sequence spawns the
 ;; regions that are its own, which go away with it.
 
-include "desenho.atm"
+val jogo = import "jogo.atm"
+val CONF   = jogo.CONF
+val G      = jogo.G
+val J      = jogo.J
+val NOMES  = jogo.NOMES
+val VERSAO = jogo.VERSAO
+val min    = jogo.min
+val max    = jogo.max
+val nf     = jogo.nf
+
+val d = import "desenho.atm"
+val BRANCO   = d.BRANCO
+val PRETO    = d.PRETO
+val VERMELHO = d.VERMELHO
+val AZUL     = d.AZUL
+val cinza    = d.cinza
+val larg     = d.larg
+val caixa    = d.caixa
+val traco_h  = d.traco_h
+val traco_v  = d.traco_v
+val disco    = d.disco
+val linha    = d.linha
+val fonte    = d.fonte
+val largura  = d.largura
+val texto    = d.texto
+val figura   = d.figura
+val poe      = d.poe
 
 ;; The whole screen; or a window of three quarters of the screen, with
 ;; `tela.cheia = false` (or `FRESCOGO_JANELA=1`).
@@ -129,7 +155,7 @@ task Rotulo (ctx, jog) {
     in <:tela> ctx, do {
         loop on :tela {
             val j = jog()
-            if NOME == j {
+            if G.nome == j {
                 texto(NOMES@j ++ "_", 0.5, 0.5, 0.65, VERMELHO, :C)
             } else {
                 texto(NOMES@j, 0.5, 0.5, 0.65, AZUL, :C)
@@ -142,7 +168,7 @@ task Rotulo (ctx, jog) {
 task Centro () {
     in <:tela> C.meio, do {
         loop on :tela {
-            if RADAR != nil {
+            if G.radar != nil {
                 poe(IMG.radar.sim, (if CONF.radar.lado == 0 => 0.03 => 0.97), 0.5, 0.25)
             }
         }
@@ -154,8 +180,8 @@ task Arbitro () {
     in <:tela> C.total, do {
         loop on :tela {
             texto("v" ++ VERSAO, 0.03, 0.02, 0.04, CINZA, :NW)
-            val nome = if NOME == 2 => (NOMES@2 ++ "_") => NOMES@2
-            texto(nome, 0.5, 0.03, 0.055, (if NOME == 2 => VERMELHO => CINZA), :N)
+            val nome = if G.nome == 2 => (NOMES@2 ++ "_") => NOMES@2
+            texto(nome, 0.5, 0.03, 0.055, (if G.nome == 2 => VERMELHO => CINZA), :N)
             poe(IMG.apito, 0.5 - largura(nome, 0.055)/2 - 0.06, 0.055, 0.08)
         }
     }
@@ -233,10 +259,10 @@ task Ultimos (golpes) {
                 }
                 set de = golpe.jog
                 val esq = (de == G.zer)
-                if NOW <= (golpe.t + CONF.tela.velocidade) {
+                if G.now <= (golpe.t + CONF.tela.velocidade) {
                     tela_ultima(esq, golpe.kmh)
                 }
-                if NOW <= (golpe.t + CONF.tela.seta) {
+                if G.now <= (golpe.t + CONF.tela.seta) {
                     tela_seta(esq)
                 }
             }
@@ -265,7 +291,7 @@ task Descanso (fim) {
     val claro = if fim => BRANCO => CINZA
     in <:tela> C.tempo, do {
         loop on :tela {
-            val resta = descanso_resta()
+            val resta = jogo.descanso_resta()
             val cor   = if resta < 0 => VERMELHO => claro
             texto(math.abs(resta) ++ " s", 0.5, 0.83, 0.093, cor, :C)
             poe(IMG.descanso, 0.32, 0.83, 0.067)
@@ -281,7 +307,7 @@ task Quedas () {
     in <:tela> C.meio, do {
         loop on :tela {
             disco(0.5, 0.5, 0.75, VERMELHO, PRETO)
-            texto(jogo_quedas(), 0.5, 0.5, 0.5, BRANCO, :C)
+            texto(jogo.jogo_quedas(), 0.5, 0.5, 0.5, BRANCO, :C)
         }
     }
 }
@@ -293,7 +319,7 @@ func tela_atleta (esq, jog) {
     val a = J.atletas@jog
     val m = if esq => 0.56 => 0.44             ;; the middle of the numbers
 
-    val limite = conf_ataques(jog)
+    val limite = jogo.conf_ataques(jog)
     texto(a.golpes, m, 0.17, 0.17, (if (limite > 0) && (a.golpes >= limite) => VERMELHO => PRETO), :C)
     texto("/" ++ limite, m + largura(a.golpes, 0.17)/2 + 0.02, 0.25, 0.053, CINZA, :SW)
 
@@ -336,7 +362,7 @@ task Pontos () {
         loop on :tela {
             texto(J.total, 0.5, 0.63, 0.37, BRANCO, :C)
             ;; how it is made: the points of each athlete, with the balance
-            val ps = jogo_equ()
+            val ps = jogo.jogo_equ()
             texto("(" ++ ps@0 ++ " + " ++ ps@1 ++ ")", 0.5, 0.89, 0.04, CINZA, :C)
         }
     }
@@ -381,3 +407,15 @@ task Pisca (txt) {
         await 500ms
     }
 }
+
+;; ----------------------------------------------------------------------------
+;; THE MODULE
+;; ----------------------------------------------------------------------------
+
+[
+    C = C, IMG = IMG, desenha = desenha,
+    Grade = Grade, Logo = Logo, Rotulo = Rotulo, Centro = Centro, Arbitro = Arbitro,
+    Luz = Luz, Relogio = Relogio, Recorde = Recorde, Ultimos = Ultimos, Seta = Seta,
+    Descanso = Descanso, Quedas = Quedas, Pontos = Pontos,
+    Aviso = Aviso, SemRadar = SemRadar, Pisca = Pisca,
+]
