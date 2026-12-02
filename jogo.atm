@@ -16,7 +16,6 @@ pin G = [
     now    = 0,         ;; the time, in milliseconds
     micros = 0,         ;; the time, in microseconds
     radar  = nil,       ;; the serial line of the radar, or nil
-    livres = [],        ;; the commands that need not be held (in the pre-game)
     auto   = false,     ;; the automatic mode: a fall after a silence of the
     ultima = 0,         ;; radar, since this time (its last reading)
     inv    = false,     ;; the athletes changed sides

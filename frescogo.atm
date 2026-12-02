@@ -191,25 +191,49 @@ task Nome (idx) {
     }
 }
 
+;; THE COMMANDS: the keys with CTRL. An arrow counts at once, and so do the
+;; keys of `livres`; any other key only when it is held for
+;; `tempos.segurar` seconds, and only once while it is held. Each command is
+;; emitted to every task as `:comando [key=]`.
+task Teclas (livres) {
+    val setas = ["Up", "Down", "Left", "Right"]
+    val ctrls = ["Left Ctrl", "Right Ctrl"]         ;; CTRL itself is no command
+    loop e on :key.dn until (e.ctrl && !X.in(e.key, ctrls)) {
+        if X.in(e.key, setas) || X.in(e.key, livres) {
+            emit @:global :comando [key=e.key]
+        } else {
+            val segurar = CONF.tempos.segurar * 1s
+            val ok = watching :key.up {         ;; a key released cancels it
+                await segurar
+            }
+            if ok {
+                emit @:global :comando [key=e.key]
+                await :key.up
+            }
+        }
+    }
+}
+
 ;; THE PRE-GAME: before the first serve of a presentation or of a warm-up.
 ;; The middle of the screen says so, and blinks a red radar at both sides
 ;; if there is none. Only here the names are typed (CTRL-1, CTRL-2, CTRL-0),
 ;; and these commands, the sides (CTRL-I) and the automatic mode (CTRL-A)
-;; need not be held. It ends at the serve (CTRL-UP).
+;; need not be held: the pre-game takes the keys from the commands of the
+;; program (its `stage`), and has commands of its own. It ends at the serve
+;; (CTRL-UP).
 task PreJogo () {
-    set G.livres = ["0", "1", "2", "I", "A"]
-    defer {
-        set G.livres = []
-    }
-    spawn tela.Aviso("PRÉ-JOGO")
-    pin ausente = if G.radar == nil => spawn tela.SemRadar() => nil
-    loop {
-        val e = await :comando until X.in(it.key, ["Up", "0", "1", "2"])
-        match e.key {
-            "1"  => await Nome(0)
-            "2"  => await Nome(1)
-            "0"  => await Nome(2)
-            else => break
+    solo :key {
+        spawn Teclas(["0", "1", "2", "I", "A"])
+        spawn tela.Aviso("PRÉ-JOGO")
+        pin ausente = if G.radar == nil => spawn tela.SemRadar() => nil
+        loop {
+            val e = await :comando until X.in(it.key, ["Up", "0", "1", "2"])
+            until e.key == "Up"
+            match e.key {
+                "1" => await Nome(0)
+                "2" => await Nome(1)
+                "0" => await Nome(2)
+            }
         }
     }
 }
@@ -556,28 +580,6 @@ task Esquenta () {
     await false
 }
 
-;; THE COMMANDS: the keys with CTRL. An arrow counts at once, and so do the
-;; keys of `G.livres`; any other key only when it is held for
-;; `tempos.segurar` seconds, and only once while it is held. Each command is emitted
-;; to every task as `:comando [key=]`.
-task Teclas () {
-    val setas = ["Up", "Down", "Left", "Right"]
-    val ctrls = ["Left Ctrl", "Right Ctrl"]         ;; CTRL itself is no command
-    loop e on :key.dn until (e.ctrl && !X.in(e.key, ctrls)) {
-        if X.in(e.key, setas) || X.in(e.key, G.livres) {
-            emit @:global :comando [key=e.key]
-        } else {
-            val segurar = CONF.tempos.segurar * 1s
-            val ok = watching :key.up {         ;; a key released cancels it
-                await segurar
-            }
-            if ok {
-                emit @:global :comando [key=e.key]
-                await :key.up
-            }
-        }
-    }
-}
 
 ;; ----------------------------------------------------------------------------
 ;; MAIN
@@ -607,18 +609,22 @@ spawn tela.Centro()
 spawn tela.Versao()
 spawn tela.Luz()                 ;; of the automatic mode
 spawn tela.Grade()               ;; over all
-spawn Teclas()          ;; the commands of the referee
 
+;; The keys go to the commands of the referee, and to the pre-game, which
+;; takes them while it lives (its `solo`).
 spawn {
-    var modo = :apresentacao
-    loop {
-        val _, e = watching :comando until X.in(it.key, ["R", "E"]) {
-            match modo {
-                :apresentacao => await Apresentacao()
-                :esquenta     => await Esquenta()
+    stage :key {
+        spawn Teclas([])        ;; the commands of the referee
+        var modo = :apresentacao
+        loop {
+            val _, e = watching :comando until X.in(it.key, ["R", "E"]) {
+                match modo {
+                    :apresentacao => await Apresentacao()
+                    :esquenta     => await Esquenta()
+                }
             }
+            set modo = if e.key == "E" => :esquenta => :apresentacao
         }
-        set modo = if e.key == "E" => :esquenta => :apresentacao
     }
 }
 
