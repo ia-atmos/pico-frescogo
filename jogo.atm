@@ -11,23 +11,10 @@ val VERSAO = "4.2.0"         ;; v4.1.0 with the changes of the rule (`#24`)
 ;; THE CONFIGURATION: the table of `data/conf.atm` (see `conf_load`).
 pin CONF = []
 
-;; THE STATE of the scoreboard, which the screen reads:
-;;
-;;      :prejogo        before the first serve
-;;      :ocioso         between sequences
-;;      :nome           a name is being typed (`G.nome` tells which)
-;;      :seq.espera     a sequence: served, waiting for the first hit
-;;      :seq.golpes     a sequence: the hits
-;;      :esquenta       a warm-up: the hits, from the serve
-;;      :fim            the presentation, or the warm-up, ended
-;;
-;; `G.estado ?? :seq` holds in a sequence, in any of its two parts.
-;;
 ;; THE PROGRAM: the state apart from the game.
 pin G = [
     now    = 0,         ;; the time, in milliseconds
     micros = 0,         ;; the time, in microseconds
-    estado = :ocioso,   ;; the state, above
     nome   = nil,       ;; the name being typed: 0=esq, 1=dir, 2=arbitro
     radar  = nil,       ;; the serial line of the radar, or nil
     livres = [],        ;; the commands that need not be held (in the pre-game)
@@ -50,12 +37,11 @@ pin J = [
     manual   = 0,       ;; the falls that the referee added or removed
     descanso = 0,       ;; the rest that was used, in ms
     inicio   = 0,       ;; the time of the start
-    saque    = 0,       ;; the time of the last serve
 
     ;; computed:
     passado  = 0,       ;; the time played, in seconds
     restante = 0,       ;; the time left
-    mostra   = 0,       ;; the time left to show, which runs between hits
+    ultimo   = 0,       ;; the time of the last hit, from which the clock runs
     total    = 0,       ;; the points of the presentation
     atletas  = [        ;; of each athlete, by its side (0=esq, 1=dir)
         [pontos=0, golpes=0, media=0, min=0, max=0],
@@ -168,13 +154,21 @@ func jogo_desconto () {
 }
 
 ;; The rest that is left, in seconds: what the athletes took to serve, beyond
-;; 5 seconds each time, is taken from `descanso`. Negative when it ran out.
-func descanso_resta () {
-    var ms = J.descanso
-    if G.estado == :seq.espera {
-        set ms = ms + max(0, G.now - J.saque - (CONF.tempos.saque * 1000))
-    }
-    CONF.tempos.descanso - (ms // 1000)
+;; 5 seconds each time, is taken from `descanso`, and so is `espera`, what
+;; the serve that goes on took so far, in ms. Negative when it ran out.
+func descanso_resta (espera) {
+    CONF.tempos.descanso - ((J.descanso + espera) // 1000)
+}
+
+;; What the serve that started at `saque` took beyond 5 seconds until `t`,
+;; in ms.
+func descanso_espera (saque, t) {
+    max(0, t - saque - (CONF.tempos.saque * 1000))
+}
+
+;; What the clock ran since the last hit, in seconds, while a sequence goes on.
+func jogo_corrido () {
+    (G.now - J.ultimo) // 1000
 }
 
 ;; The points of the two athletes with the balance: from 30 hits on, none
@@ -210,11 +204,7 @@ func _jogo_tempo () {
 
     set J.passado  = ms // 1000
     set J.restante = max(0, CONF.tempos.jogo - J.passado - jogo_desconto())
-    set J.mostra   = J.restante
-
-    if G.estado == :seq.golpes {
-        set J.mostra = J.mostra - ((G.now - last) // 1000)
-    }
+    set J.ultimo   = last
 }
 
 ;; The numbers of an athlete: its strongest hits count, by `kmh*kmh/50`; the
@@ -331,6 +321,7 @@ func jogo_csv (ts) {
     min = min, max = max, ns = ns, nf = nf, f100 = f100,
     conf_load = conf_load, conf_pars = conf_pars, conf_ataques = conf_ataques,
     esquenta_resta = esquenta_resta, descanso_resta = descanso_resta,
+    descanso_espera = descanso_espera, jogo_corrido = jogo_corrido,
     jogo_quedas = jogo_quedas, jogo_desconto = jogo_desconto, jogo_equ = jogo_equ,
     jogo_calc = jogo_calc, jogo_relatorio = jogo_relatorio, jogo_csv = jogo_csv,
 ]

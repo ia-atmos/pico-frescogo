@@ -35,15 +35,11 @@ func conf (key, v) {
     set t@(c@(#c-1)) = if key == "lado_radar" => (tonumber(v) - 1) => tonumber(v)
 }
 
-;; The states, as the original names them (`G.estado` and `ESTADO_JOGANDO`).
+;; The states, as the original names them (`G.estado` and `ESTADO_JOGANDO`):
+;; the port only needs to know if the clock runs, between the hits.
+var corre = false
 func estado (e, j) {
-    set G.estado = ifs {
-        e == "terminado" => :fim
-        e == "digitando" => :nome
-        e != "jogando"   => :ocioso
-        j == "jogando"   => :seq.golpes
-        else             => :seq.espera
-    }
+    set corre = (e == "jogando") && (j == "jogando")
 }
 
 func atleta (i) {
@@ -54,7 +50,7 @@ func atleta (i) {
 func print_calc () {
     val ps = jogo.jogo_equ()
     io.write("calc" ++
-        " tempo="  ++ J.passado ++ "," ++ J.restante ++ "," ++ J.mostra ++
+        " tempo="  ++ J.passado ++ "," ++ J.restante ++ "," ++ (if corre => (J.restante - jogo.jogo_corrido()) => J.restante) ++
         " total="  ++ J.total ++
         " equ="    ++ ps@0 ++ "," ++ ps@1 ++
         " desconto=" ++ jogo.jogo_desconto() ++

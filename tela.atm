@@ -286,16 +286,17 @@ task Seta (esq) {
 ;; THE REGIONS OF A PRESENTATION
 ;; ----------------------------------------------------------------------------
 
-;; The rest that is left, under the time: red when it ran out.
-task Descanso (fim) {
+;; The rest that is left (`resta()`, in seconds), under the time: red when
+;; it ran out.
+task Descanso (resta, fim) {
     val claro = if fim => BRANCO => CINZA
     in <:tela> C.tempo, do {
         loop on :tela {
-            val resta = jogo.descanso_resta()
-            val cor   = if resta < 0 => VERMELHO => claro
-            texto(math.abs(resta) ++ " s", 0.5, 0.83, 0.093, cor, :C)
+            val s   = resta()
+            val cor = if s < 0 => VERMELHO => claro
+            texto(math.abs(s) ++ " s", 0.5, 0.83, 0.093, cor, :C)
             poe(IMG.descanso, 0.32, 0.83, 0.067)
-            if resta < 0 {
+            if s < 0 {
                 texto("(ESGOTADO)", 0.5, 0.92, 0.053, cor, :C)
             }
         }
