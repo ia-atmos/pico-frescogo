@@ -24,7 +24,6 @@ val jogo   = import "jogo.atm"
 val serial = import "serial.atm"
 val CONF   = jogo.CONF
 val G      = jogo.G
-val NOMES  = jogo.NOMES
 val min    = jogo.min
 val max    = jogo.max
 val nf     = jogo.nf
@@ -52,6 +51,12 @@ val REL   = os.getenv("FRESCOGO_REL") || "relatorios"
 
 
 jogo.conf_load(os.getenv("FRESCOGO_CONF") || "data/conf.atm")
+
+;; The names, which the referee types in the pre-game: 0=esq, 1=dir, 2=arbitro.
+pin NOMES = [CONF.nomes.esq, CONF.nomes.dir, CONF.nomes.arbitro]
+
+;; The record, which a presentation may beat.
+var recorde = CONF.tela.recorde
 
 ;; ----------------------------------------------------------------------------
 ;; TIME
@@ -173,7 +178,7 @@ func desfaz (j) {
 ;; A name, typed until ENTER.
 task Nome (idx) {
     set NOMES@idx = ""
-    spawn tela.Digita(idx)
+    spawn tela.Digita(NOMES, idx)
     loop {
         val e = await :key.dn
         val c = letra(e)
@@ -450,9 +455,6 @@ task Jogo (j, regioes) {
 ;; and a line of `resultados.csv`.
 func termina (j) {
     som(:fim)
-    if jogo.jogo_total(j) > CONF.tela.recorde {
-        set CONF.tela.recorde = jogo.jogo_total(j)
-    }
     tela.desenha()
     pico.output.draw.layers()       ;; the panels, on the window
 
@@ -464,7 +466,7 @@ func termina (j) {
 
     do {
         pin f = io.open(nome ++ ".txt", "w")
-        io.write(f, jogo.jogo_relatorio(j, ts), "\n")
+        io.write(f, jogo.jogo_relatorio(j, NOMES, ts), "\n")
     }
 
     do {
@@ -474,7 +476,7 @@ func termina (j) {
             pico.quit()
             return
         }
-        io.write(f, jogo.jogo_csv(j, ts))
+        io.write(f, jogo.jogo_csv(j, NOMES, ts))
     }
 }
 
@@ -493,7 +495,6 @@ task Apresentacao () {
     ;; its regions of the screen
     pin regioes = tasks()
     spawn tela.Pontos(j)
-    spawn tela.Recorde(\{ jogo.jogo_total(j) < CONF.tela.recorde })
 
     ;; the warnings: `aviso` seconds left, each time a sequence crosses them, and
     ;; the rest that ran out, in a serve or after it
@@ -515,8 +516,13 @@ task Apresentacao () {
 
     ;; CTRL-S ends it at any moment
     watching :comando until (it.key == "S") {
+        spawn tela.Recorde(recorde, \{ jogo.jogo_total(j) < recorde })
         await Jogo(j, regioes)
     }
+
+    ;; the end: the record, which it may have beaten
+    set recorde = max(recorde, jogo.jogo_total(j))
+    spawn tela.Recorde(recorde, \{ jogo.jogo_total(j) < recorde })
     spawn tela.Relogio(\{ jogo_restante(j) }, true)     ;; red, at the end
     spawn tela.Descanso(\{ descanso_resta(j, 0) }, true)
 
@@ -533,7 +539,7 @@ task Esquenta () {
     som(:reinicio)
 
     ;; its regions of the screen
-    spawn tela.Recorde(\{ false })
+    spawn tela.Recorde(recorde, \{ false })
 
     ;; what the clock shows: the whole time, until the serve
     var resta = \{ CONF.tempos.esquenta }
@@ -643,7 +649,7 @@ do {
 ;; the regions of the screen that are always there
 spawn tela.Logo(tela.C.logo1, tela.IMG.logos@0)
 spawn tela.Logo(tela.C.logo2, tela.IMG.logos@1)
-spawn tela.Rotulos()             ;; the names
+spawn tela.Rotulos(NOMES)        ;; the names
 spawn tela.Centro()
 spawn tela.Versao()
 spawn Automatico()

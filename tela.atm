@@ -20,7 +20,6 @@
 val jogo = import "jogo.atm"
 val CONF   = jogo.CONF
 val G      = jogo.G
-val NOMES  = jogo.NOMES
 val VERSAO = jogo.VERSAO
 val min    = jogo.min
 val max    = jogo.max
@@ -148,29 +147,29 @@ task Logo (ctx, img) {
     }
 }
 
-;; THE NAMES: of the athlete `idx` at its side (0 or 1), or of the referee
-;; (2), in a label of `ROTULOS`; while a name is typed, `Digita` silences its
-;; label, and shows it in red, with a cursor (`digita`).
+;; THE NAMES (`nomes`): of the athlete `idx` at its side (0 or 1), or of the
+;; referee (2), in a label of `ROTULOS`; while a name is typed, `Digita`
+;; silences its label, and shows it in red, with a cursor (`digita`).
 pin ROTULOS = tasks()
 
-task Rotulo (idx, digita) {
+task Rotulo (nomes, idx, digita) {
     set pub = idx
     val cor  = if digita => VERMELHO => AZUL
     val fim  = if digita => "_" => ""
     loop on :tela {
         in <:tela> (if idx == G.zer => C.nome1 => C.nome2), do {
-            texto(NOMES@idx ++ fim, 0.5, 0.5, 0.65, cor, :C)
+            texto(nomes@idx ++ fim, 0.5, 0.5, 0.65, cor, :C)
         }
     }
 }
 
-task Arbitro (digita) {
+task Arbitro (nomes, digita) {
     set pub = 2
     val cor  = if digita => VERMELHO => CINZA
     val fim  = if digita => "_" => ""
     in <:tela> C.total, do {
         loop on :tela {
-            val nome = NOMES@2 ++ fim
+            val nome = nomes@2 ++ fim
             texto(nome, 0.5, 0.03, 0.055, cor, :N)
             poe(IMG.apito, 0.5 - largura(nome, 0.055)/2 - 0.06, 0.055, 0.08)
         }
@@ -178,15 +177,15 @@ task Arbitro (digita) {
 }
 
 ;; The labels, for the whole program.
-task Rotulos () {
-    spawn @ROTULOS Rotulo(0, false)
-    spawn @ROTULOS Rotulo(1, false)
-    spawn @ROTULOS Arbitro(false)
+task Rotulos (nomes) {
+    spawn @ROTULOS Rotulo(nomes, 0, false)
+    spawn @ROTULOS Rotulo(nomes, 1, false)
+    spawn @ROTULOS Arbitro(nomes, false)
     await false
 }
 
 ;; The name `idx` while it is typed, in place of its label.
-task Digita (idx) {
+task Digita (nomes, idx) {
     val func rotulo () {
         var r = nil
         loop _, t in ROTULOS {
@@ -201,9 +200,9 @@ task Digita (idx) {
         mute rotulo()(false)
     }
     if idx == 2 {
-        await Arbitro(true)
+        await Arbitro(nomes, true)
     } else {
-        await Rotulo(idx, true)
+        await Rotulo(nomes, idx, true)
     }
 }
 
@@ -244,13 +243,13 @@ task Relogio (resta, fim) {
     }
 }
 
-;; The record: in red while `abaixo()`.
-task Recorde (abaixo) {
+;; The record (`valor`): in red while `abaixo()`.
+task Recorde (valor, abaixo) {
     in <:tela> C.total, do {
         loop on :tela {
             val cor = if abaixo() => ['!', r=200, g=100, b=100] => CINZA
-            texto(CONF.tela.recorde, 0.5, 0.29, 0.093, cor, :C)
-            poe(IMG.trofeu, 0.5 - largura(CONF.tela.recorde, 0.093)/2 - 0.09, 0.29, 0.08)
+            texto(valor, 0.5, 0.29, 0.093, cor, :C)
+            poe(IMG.trofeu, 0.5 - largura(valor, 0.093)/2 - 0.09, 0.29, 0.08)
         }
     }
 }

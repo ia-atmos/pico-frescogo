@@ -3,7 +3,7 @@
 ;;
 ;; It does not depend on pico: `frescogo.atm` imports it, and so does the
 ;; test of the score (`tst/jogo.atm`), which compares it with the oracle. It
-;; also holds the state that the other modules share: `G`, `CONF`, `NOMES`.
+;; also holds the state that the other modules share: `G`, `CONF`.
 ;; A game (`jogo_novo`) belongs to its presentation, which passes it on.
 
 val VERSAO = "4.2.0"         ;; v4.1.0 with the changes of the rule (`#24`)
@@ -20,7 +20,6 @@ pin G = [
     one    = 1,         ;; the side of the second one
 ]
 
-pin NOMES = [ "Atleta 1", "Atleta 2", "" ]      ;; 0=esq, 1=dir, 2=arbitro
 
 ;; THE GAME of a presentation, which started at `inicio`: what happened in
 ;; it. What follows from it (the time, the points) is computed by the
@@ -102,9 +101,6 @@ func conf_load (path) {
         set CONF@k = v
     }
     set CONF.radar.lado = CONF.radar.lado - 1
-    set NOMES@0 = CONF.nomes.esq
-    set NOMES@1 = CONF.nomes.dir
-    set NOMES@2 = CONF.nomes.arbitro
 }
 
 ;; The parameters of a presentation, as the screen and the report show them.
@@ -244,7 +240,7 @@ func jogo_total (j) {
 ;; ----------------------------------------------------------------------------
 
 ;; The text of the report of a presentation, with the date `ts`.
-func jogo_relatorio (j, ts) {
+func jogo_relatorio (j, nomes, ts) {
     val as    = jogo_atletas(j)
     val tempo = jogo_tempo(j)
     val manual = ifs {
@@ -256,7 +252,7 @@ func jogo_relatorio (j, ts) {
     var atletas = ""
     loop i,a in as {
         set atletas = atletas ++
-            ns(NOMES@i ++ ":",15) ++ nf(a.pontos,5) ++ " pontos / " ++
+            ns(nomes@i ++ ":",15) ++ nf(a.pontos,5) ++ " pontos / " ++
             nf(a.golpes,3) ++ " golpes / " ++
             nf(a.media // 100,2) ++ "." ++ nf(a.media % 100,2) ++ " km/h\n"
     }
@@ -297,10 +293,10 @@ func jogo_relatorio (j, ts) {
 }
 
 ;; The line of a presentation in `resultados.csv`.
-func jogo_csv (j, ts) {
+func jogo_csv (j, nomes, ts) {
     var out = ts ++ " ; " ++ jogo_total(j) ++ " ; " ++ jogo_quedas(j) ++ " ; " ++ (j.descanso // 1000) ++ " ; "
     loop i,a in jogo_atletas(j) {
-        set out = out ++ NOMES@i ++ " ; " ++ a.pontos ++ " ; " ++ a.golpes ++ " ; " ++ f100(a.media) ++ " ; "
+        set out = out ++ nomes@i ++ " ; " ++ a.pontos ++ " ; " ++ a.golpes ++ " ; " ++ f100(a.media) ++ " ; "
     }
     out ++ "\n"
 }
@@ -310,7 +306,7 @@ func jogo_csv (j, ts) {
 ;; ----------------------------------------------------------------------------
 
 [
-    VERSAO = VERSAO, CONF = CONF, G = G, jogo_novo = jogo_novo, NOMES = NOMES,
+    VERSAO = VERSAO, CONF = CONF, G = G, jogo_novo = jogo_novo,
     min = min, max = max, ns = ns, nf = nf, f100 = f100,
     conf_load = conf_load, conf_pars = conf_pars, conf_ataques = conf_ataques,
     esquenta_resta = esquenta_resta, descanso_resta = descanso_resta,

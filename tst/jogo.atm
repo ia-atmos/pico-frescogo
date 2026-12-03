@@ -7,9 +7,8 @@ val jogo = import "../jogo.atm"
 val j     = jogo.jogo_novo(0)     ;; the game, of one presentation
 val G     = jogo.G
 val CONF  = jogo.CONF
-val NOMES = jogo.NOMES
-
 jogo.conf_load("data/conf.atm")
+pin NOMES = [CONF.nomes.esq, CONF.nomes.dir, CONF.nomes.arbitro]
 
 ;; A field of `conf.json`, as the original names it, and its path in
 ;; `data/conf.atm`.
@@ -95,7 +94,7 @@ loop {
         "manual"   => set j.manual = tonumber(w@1)
         "descanso" => set j.descanso = tonumber(w@1)
         "calc"     => print_calc()
-        "report"   => io.write(jogo.jogo_relatorio(j, w@1))
+        "report"   => io.write(jogo.jogo_relatorio(j, NOMES, w@1))
         else       => throw "invalid command : " ++ w@0
     }
 }
