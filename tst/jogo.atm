@@ -43,15 +43,16 @@ func estado (e, seq) {
 }
 
 func atleta (i) {
-    val a = j.atletas@i
+    val a = jogo.jogo_atleta(j, i)
     a.pontos ++ "," ++ a.golpes ++ "," ++ a.media ++ "," ++ a.min ++ "," ++ a.max ++ "/" ++ jogo.conf_ataques(i)
 }
 
 func print_calc () {
-    val ps = jogo.jogo_equ(j)
+    val ps = jogo.jogo_equ(jogo.jogo_atletas(j))
+    val t  = jogo.jogo_tempo(j)
     io.write("calc" ++
-        " tempo="  ++ j.passado ++ "," ++ j.restante ++ "," ++ (if corre => (j.restante - jogo.jogo_corrido(j)) => j.restante) ++
-        " total="  ++ j.total ++
+        " tempo="  ++ t.passado ++ "," ++ t.restante ++ "," ++ (if corre => (t.restante - jogo.jogo_corrido(j)) => t.restante) ++
+        " total="  ++ (ps@0 + ps@1) ++
         " equ="    ++ ps@0 ++ "," ++ ps@1 ++
         " desconto=" ++ jogo.jogo_desconto(j) ++
         " jog0="   ++ atleta(0) ++
@@ -93,10 +94,7 @@ loop {
         "quedas"   => set j.quedas = tonumber(w@1)
         "manual"   => set j.manual = tonumber(w@1)
         "descanso" => set j.descanso = tonumber(w@1)
-        "calc"     => {
-            jogo.jogo_calc(j)
-            print_calc()
-        }
+        "calc"     => print_calc()
         "report"   => io.write(jogo.jogo_relatorio(j, w@1))
         else       => throw "invalid command : " ++ w@0
     }

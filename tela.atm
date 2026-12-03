@@ -358,7 +358,8 @@ task Quedas (j) {
 ;; mean speed with the highest and the lowest at its outer side, and the
 ;; points. `esq` if the panel is at the left.
 func tela_atleta (j, esq, jog) {
-    val a = j.atletas@jog
+    val as = jogo.jogo_atletas(j)
+    val a  = as@jog
     val m = if esq => 0.56 => 0.44             ;; the middle of the numbers
 
     val limite = jogo.conf_ataques(jog)
@@ -376,7 +377,7 @@ func tela_atleta (j, esq, jog) {
     texto("min", xr, 0.58, 0.04, CINZA, :C)
 
     ;; red while the balance cuts the points of the other athlete
-    val outro = (j.atletas@(1-jog)).pontos
+    val outro = (as@(1-jog)).pontos
     val corta = (CONF.pontos.equilibrio.limite != 0) && (outro > (a.pontos*CONF.pontos.equilibrio.limite // 100))
     texto(a.pontos, m, 0.83, 0.17, (if corta => VERMELHO => PRETO), :C)
 
@@ -402,9 +403,9 @@ task Pontos (j) {
     }
     in <:tela> C.total, do {
         loop on :tela {
-            texto(j.total, 0.5, 0.63, 0.37, BRANCO, :C)
             ;; how it is made: the points of each athlete, with the balance
-            val ps = jogo.jogo_equ(j)
+            val ps = jogo.jogo_equ(jogo.jogo_atletas(j))
+            texto(ps@0 + ps@1, 0.5, 0.63, 0.37, BRANCO, :C)
             texto("(" ++ ps@0 ++ " + " ++ ps@1 ++ ")", 0.5, 0.89, 0.04, CINZA, :C)
         }
     }

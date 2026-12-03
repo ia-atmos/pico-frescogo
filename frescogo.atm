@@ -28,7 +28,7 @@ val NOMES  = jogo.NOMES
 val min    = jogo.min
 val max    = jogo.max
 val nf     = jogo.nf
-val jogo_calc      = jogo.jogo_calc
+val jogo_restante  = jogo.jogo_restante
 val esquenta_resta = jogo.esquenta_resta
 val descanso_resta = jogo.descanso_resta
 val descanso_espera = jogo.descanso_espera
@@ -243,13 +243,12 @@ task PreJogo () {
 ;; CTRL-=, took the time that was left). Meanwhile, the referee may undo the
 ;; last sequence (CTRL-BACKSPACE).
 task Saque (j, queda) {
-    val ok, saque = watching :quadro until j.restante <= 0 {
+    val ok, saque = watching :quadro until jogo_restante(j) <= 0 {
         par :any {
             loop {
                 val e = await :comando until X.in(it.key, ["Up", "Backspace"])
                 until e.key == "Up"
                 desfaz(j)                ;; CTRL-BACKSPACE
-                jogo_calc(j)
             }
             :tecla
         } with {
@@ -274,7 +273,7 @@ task Tempos (relogio, descanso) {
 ;; The clock and the rest, while neither runs: in the pre-game, and between
 ;; sequences.
 task Parado (j) {
-    await Tempos(\{ j.restante }, \{ descanso_resta(j, 0) })
+    await Tempos(\{ jogo_restante(j) }, \{ descanso_resta(j, 0) })
 }
 
 ;; A hit, in the sequence that goes on.
@@ -341,7 +340,6 @@ task Sequencia (j, tecla) {
     if G.radar != nil {
         radar.radar_clear()
     }
-    jogo_calc(j)
 
     ;; the reader of the hits, while the sequence goes on
     val ultimo = [t=nil, jog=nil]
@@ -352,7 +350,7 @@ task Sequencia (j, tecla) {
         await :comando until (it.key == "Down")
         :queda
     } with {
-        await :quadro until j.restante <= 0
+        await :quadro until jogo_restante(j) <= 0
         :tempo
     } with {
         ;; THE SERVE: until the first hit, which the radar only takes with
@@ -379,12 +377,11 @@ task Sequencia (j, tecla) {
                 await :quadro until resta() < 0
                 emit @:global :descanso.esgotado
             }
-            await Tempos(\{ j.restante }, resta)
+            await Tempos(\{ jogo_restante(j) }, resta)
         }
         if g == :desfeita {
             remove_seq(j)              ;; this sequence, and the one before it
             desfaz(j)
-            jogo_calc(j)
             :desfeita
         } else {
             ;; what the serve took beyond 5 seconds comes out of the rest
@@ -394,7 +391,6 @@ task Sequencia (j, tecla) {
                 toca(CONF.som.arbitro)
                 set crono.arbitro = true
                 emit @:global :leitura        ;; the silence counts from here
-                jogo_calc(j)
             } else {
                 golpe(seq, g)
             }
@@ -410,7 +406,7 @@ task Sequencia (j, tecla) {
                 :queda
             } with {
                 ;; the clock runs between the hits
-                await Tempos(\{ max(0, j.restante - jogo_corrido(j)) }, \{ descanso_resta(j, 0) })
+                await Tempos(\{ max(0, jogo_restante(j) - jogo_corrido(j)) }, \{ descanso_resta(j, 0) })
             }
         }
     }
@@ -419,7 +415,6 @@ task Sequencia (j, tecla) {
     ;; the sequence, and does not count, as the last hit of any sequence
     if (fim != :desfeita) && (crono.t != nil) && (ultimo.t != nil) {
         golpe(seq, [t=ultimo.t, jog=ultimo.jog, kmh=0])
-        jogo_calc(j)
     }
     fim
 }
@@ -437,8 +432,7 @@ task Jogo (j, regioes) {
 
         if fim == :queda {
             set j.quedas = j.quedas + 1
-            jogo_calc(j)
-            if j.restante <= 0 {        ;; the fall took the time that was left
+            if jogo_restante(j) <= 0 {      ;; the fall took the time that was left
                 par :any { await 1s } with { await Parado(j) }
                 break
             }
@@ -456,10 +450,9 @@ task Jogo (j, regioes) {
 ;; and a line of `resultados.csv`.
 func termina (j) {
     som(:fim)
-    if j.total > CONF.tela.recorde {
-        set CONF.tela.recorde = j.total
+    if jogo.jogo_total(j) > CONF.tela.recorde {
+        set CONF.tela.recorde = jogo.jogo_total(j)
     }
-    jogo_calc(j)
     tela.desenha()
     pico.output.draw.layers()       ;; the panels, on the window
 
@@ -488,35 +481,26 @@ func termina (j) {
 ;; A presentation.
 task Apresentacao () {
     val j = jogo.jogo_novo(G.now)     ;; THE GAME, see `jogo.atm`
-    jogo_calc(j)
     som(:reinicio)
-
-    ;; the score, at each frame
-    spawn {
-        loop on :placar {
-            jogo_calc(j)
-        }
-    }
 
     ;; the falls that the referee adds (CTRL-=) or removes (CTRL--)
     spawn {
         loop e on :comando until X.in(it.key, ["-", "="]) {
             set j.manual = j.manual + (if e.key == "=" => 1 => -1)
-            jogo_calc(j)
         }
     }
 
     ;; its regions of the screen
     pin regioes = tasks()
     spawn tela.Pontos(j)
-    spawn tela.Recorde(\{ j.total < CONF.tela.recorde })
+    spawn tela.Recorde(\{ jogo.jogo_total(j) < CONF.tela.recorde })
 
     ;; the warnings: `aviso` seconds left, each time a sequence crosses them, and
     ;; the rest that ran out, in a serve or after it
     spawn {
         loop {
-            await :seq.quadro until j.restante >  CONF.tempos.aviso
-            await :seq.quadro until j.restante <= CONF.tempos.aviso
+            await :seq.quadro until jogo_restante(j) >  CONF.tempos.aviso
+            await :seq.quadro until jogo_restante(j) <= CONF.tempos.aviso
             som(:aviso)
         }
     }
@@ -533,7 +517,7 @@ task Apresentacao () {
     watching :comando until (it.key == "S") {
         await Jogo(j, regioes)
     }
-    spawn tela.Relogio(\{ j.restante }, true)            ;; red, at the end
+    spawn tela.Relogio(\{ jogo_restante(j) }, true)     ;; red, at the end
     spawn tela.Descanso(\{ descanso_resta(j, 0) }, true)
 
     ;; and saves it again, later
@@ -701,6 +685,5 @@ spawn {
 loop on :draw {
     emit :radar.vez
     emit :quadro
-    emit :placar            ;; the score of a presentation
     tela.desenha()
 }
