@@ -4,7 +4,7 @@
 ;;      tst/jogo.sh
 
 val jogo = import "../jogo.atm"
-val J     = jogo.J
+val j     = jogo.jogo_novo(0)     ;; the game, of one presentation
 val G     = jogo.G
 val CONF  = jogo.CONF
 val NOMES = jogo.NOMES
@@ -38,22 +38,22 @@ func conf (key, v) {
 ;; The states, as the original names them (`G.estado` and `ESTADO_JOGANDO`):
 ;; the port only needs to know if the clock runs, between the hits.
 var corre = false
-func estado (e, j) {
-    set corre = (e == "jogando") && (j == "jogando")
+func estado (e, seq) {
+    set corre = (e == "jogando") && (seq == "jogando")
 }
 
 func atleta (i) {
-    val a = J.atletas@i
+    val a = j.atletas@i
     a.pontos ++ "," ++ a.golpes ++ "," ++ a.media ++ "," ++ a.min ++ "," ++ a.max ++ "/" ++ jogo.conf_ataques(i)
 }
 
 func print_calc () {
-    val ps = jogo.jogo_equ()
+    val ps = jogo.jogo_equ(j)
     io.write("calc" ++
-        " tempo="  ++ J.passado ++ "," ++ J.restante ++ "," ++ (if corre => (J.restante - jogo.jogo_corrido()) => J.restante) ++
-        " total="  ++ J.total ++
+        " tempo="  ++ j.passado ++ "," ++ j.restante ++ "," ++ (if corre => (j.restante - jogo.jogo_corrido(j)) => j.restante) ++
+        " total="  ++ j.total ++
         " equ="    ++ ps@0 ++ "," ++ ps@1 ++
-        " desconto=" ++ jogo.jogo_desconto() ++
+        " desconto=" ++ jogo.jogo_desconto(j) ++
         " jog0="   ++ atleta(0) ++
         " jog1="   ++ atleta(1) ++ "\n")
 }
@@ -70,7 +70,7 @@ loop {
     match w@0 {
         "conf"     => conf(w@1, w@2)
         "radar"    => set G.radar = if w@1 == "1" => true => nil
-        "inicio"   => set J.inicio = tonumber(w@1)
+        "inicio"   => set j.inicio = tonumber(w@1)
         "estado"   => {
             set jogando = w@2 || jogando
             estado(w@1, jogando)
@@ -78,26 +78,26 @@ loop {
         "now"      => set G.now = tonumber(w@1)
         "nome"     => set NOMES@(tonumber(w@1)) = w@2
         "seq"      => {
-            vector.insert(J.seqs, [])
-            vector.insert(J.cronos, [arbitro=false])
+            vector.insert(j.seqs, [])
+            vector.insert(j.cronos, [arbitro=false])
         }
-        "crono"    => set J.cronos@(#J.cronos-1) = [t=tonumber(w@1), arbitro=true]
+        "crono"    => set j.cronos@(#j.cronos-1) = [t=tonumber(w@1), arbitro=true]
         "hit"      => {
             val t = tonumber(w@1)
-            vector.insert(J.seqs@#, [t=t, jog=tonumber(w@2), kmh=tonumber(w@3)])
-            val crono = J.cronos@(#J.cronos-1)
+            vector.insert(j.seqs@#, [t=t, jog=tonumber(w@2), kmh=tonumber(w@3)])
+            val crono = j.cronos@(#j.cronos-1)
             if crono.t == nil {
                 set crono.t = t     ;; the first hit starts the clock
             }
         }
-        "quedas"   => set J.quedas = tonumber(w@1)
-        "manual"   => set J.manual = tonumber(w@1)
-        "descanso" => set J.descanso = tonumber(w@1)
+        "quedas"   => set j.quedas = tonumber(w@1)
+        "manual"   => set j.manual = tonumber(w@1)
+        "descanso" => set j.descanso = tonumber(w@1)
         "calc"     => {
-            jogo.jogo_calc()
+            jogo.jogo_calc(j)
             print_calc()
         }
-        "report"   => io.write(jogo.jogo_relatorio(w@1))
+        "report"   => io.write(jogo.jogo_relatorio(j, w@1))
         else       => throw "invalid command : " ++ w@0
     }
 }

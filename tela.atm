@@ -20,7 +20,6 @@
 val jogo = import "jogo.atm"
 val CONF   = jogo.CONF
 val G      = jogo.G
-val J      = jogo.J
 val NOMES  = jogo.NOMES
 val VERSAO = jogo.VERSAO
 val min    = jogo.min
@@ -346,11 +345,11 @@ task Descanso (resta, fim) {
 }
 
 ;; The falls, in the middle.
-task Quedas () {
+task Quedas (j) {
     in <:tela> C.meio, do {
         loop on :tela {
             disco(0.5, 0.5, 0.75, VERMELHO, PRETO)
-            texto(jogo.jogo_quedas(), 0.5, 0.5, 0.5, BRANCO, :C)
+            texto(jogo.jogo_quedas(j), 0.5, 0.5, 0.5, BRANCO, :C)
         }
     }
 }
@@ -358,8 +357,8 @@ task Quedas () {
 ;; The numbers of an athlete, in its panel: the hits and their limit, the
 ;; mean speed with the highest and the lowest at its outer side, and the
 ;; points. `esq` if the panel is at the left.
-func tela_atleta (esq, jog) {
-    val a = J.atletas@jog
+func tela_atleta (j, esq, jog) {
+    val a = j.atletas@jog
     val m = if esq => 0.56 => 0.44             ;; the middle of the numbers
 
     val limite = jogo.conf_ataques(jog)
@@ -377,7 +376,7 @@ func tela_atleta (esq, jog) {
     texto("min", xr, 0.58, 0.04, CINZA, :C)
 
     ;; red while the balance cuts the points of the other athlete
-    val outro = (J.atletas@(1-jog)).pontos
+    val outro = (j.atletas@(1-jog)).pontos
     val corta = (CONF.pontos.equilibrio.limite != 0) && (outro > (a.pontos*CONF.pontos.equilibrio.limite // 100))
     texto(a.pontos, m, 0.83, 0.17, (if corta => VERMELHO => PRETO), :C)
 
@@ -390,22 +389,22 @@ func tela_atleta (esq, jog) {
 }
 
 ;; The two athletes, and the total of the presentation.
-task Pontos () {
+task Pontos (j) {
     in <:tela> C.atleta1, spawn {
         loop on :tela {
-            tela_atleta(true, G.zer)
+            tela_atleta(j, true, G.zer)
         }
     }
     in <:tela> C.atleta2, spawn {
         loop on :tela {
-            tela_atleta(false, G.one)
+            tela_atleta(j, false, G.one)
         }
     }
     in <:tela> C.total, do {
         loop on :tela {
-            texto(J.total, 0.5, 0.63, 0.37, BRANCO, :C)
+            texto(j.total, 0.5, 0.63, 0.37, BRANCO, :C)
             ;; how it is made: the points of each athlete, with the balance
-            val ps = jogo.jogo_equ()
+            val ps = jogo.jogo_equ(j)
             texto("(" ++ ps@0 ++ " + " ++ ps@1 ++ ")", 0.5, 0.89, 0.04, CINZA, :C)
         }
     }

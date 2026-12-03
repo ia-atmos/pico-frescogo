@@ -3,8 +3,8 @@
 ;;
 ;; It does not depend on pico: `frescogo.atm` imports it, and so does the
 ;; test of the score (`tst/jogo.atm`), which compares it with the oracle. It
-;; also holds the state that the other modules share: `G`, `J`, `E`,
-;; `CONF`, `NOMES`.
+;; also holds the state that the other modules share: `G`, `CONF`, `NOMES`.
+;; A game (`jogo_novo`) belongs to its presentation, which passes it on.
 
 val VERSAO = "4.2.0"         ;; v4.1.0 with the changes of the rule (`#24`)
 
@@ -22,27 +22,29 @@ pin G = [
 
 pin NOMES = [ "Atleta 1", "Atleta 2", "" ]      ;; 0=esq, 1=dir, 2=arbitro
 
-;; THE GAME: what happened in a presentation, and what `jogo_calc` computes
-;; from it.
-pin J = [
-    seqs     = [],      ;; the sequences: vectors of hits [t=, jog=, kmh=]
-    cronos   = [],      ;; of each sequence, when its clock started: [t=, arbitro=]
-                        ;; (`t` is nil before it starts; `arbitro` if by the key)
-    quedas   = 0,       ;; the falls
-    manual   = 0,       ;; the falls that the referee added or removed
-    descanso = 0,       ;; the rest that was used, in ms
-    inicio   = 0,       ;; the time of the start
+;; THE GAME of a presentation, which started at `inicio`: what happened in
+;; it, and what `jogo_calc` computes from it.
+func jogo_novo (inicio) {
+    [
+        seqs     = [],      ;; the sequences: vectors of hits [t=, jog=, kmh=]
+        cronos   = [],      ;; of each sequence, when its clock started: [t=, arbitro=]
+                            ;; (`t` is nil before it starts; `arbitro` if by the key)
+        quedas   = 0,       ;; the falls
+        manual   = 0,       ;; the falls that the referee added or removed
+        descanso = 0,       ;; the rest that was used, in ms
+        inicio   = inicio,  ;; the time of the start
 
-    ;; computed:
-    passado  = 0,       ;; the time played, in seconds
-    restante = 0,       ;; the time left
-    ultimo   = 0,       ;; the time of the last hit, from which the clock runs
-    total    = 0,       ;; the points of the presentation
-    atletas  = [        ;; of each athlete, by its side (0=esq, 1=dir)
-        [pontos=0, golpes=0, media=0, min=0, max=0],
-        [pontos=0, golpes=0, media=0, min=0, max=0],
-    ],
-]
+        ;; computed:
+        passado  = 0,       ;; the time played, in seconds
+        restante = 0,       ;; the time left
+        ultimo   = 0,       ;; the time of the last hit, from which the clock runs
+        total    = 0,       ;; the points of the presentation
+        atletas  = [        ;; of each athlete, by its side (0=esq, 1=dir)
+            [pontos=0, golpes=0, media=0, min=0, max=0],
+            [pontos=0, golpes=0, media=0, min=0, max=0],
+        ],
+    ]
+}
 
 val min = math.min
 val max = math.max
@@ -131,20 +133,20 @@ func conf_ataques (jog) {
 ;; THE SCORE
 ;; ----------------------------------------------------------------------------
 
-func jogo_quedas () {
-    J.quedas + J.manual
+func jogo_quedas (j) {
+    j.quedas + j.manual
 }
 
 ;; What the falls take from the time, in seconds.
-func jogo_desconto () {
-    max(0, CONF.tempos.queda * jogo_quedas())
+func jogo_desconto (j) {
+    max(0, CONF.tempos.queda * jogo_quedas(j))
 }
 
 ;; The rest that is left, in seconds: what the athletes took to serve, beyond
 ;; 5 seconds each time, is taken from `descanso`, and so is `espera`, what
 ;; the serve that goes on took so far, in ms. Negative when it ran out.
-func descanso_resta (espera) {
-    CONF.tempos.descanso - ((J.descanso + espera) // 1000)
+func descanso_resta (j, espera) {
+    CONF.tempos.descanso - ((j.descanso + espera) // 1000)
 }
 
 ;; What the serve that started at `saque` took beyond 5 seconds until `t`,
@@ -154,15 +156,15 @@ func descanso_espera (saque, t) {
 }
 
 ;; What the clock ran since the last hit, in seconds, while a sequence goes on.
-func jogo_corrido () {
-    (G.now - J.ultimo) // 1000
+func jogo_corrido (j) {
+    (G.now - j.ultimo) // 1000
 }
 
 ;; The points of the two athletes with the balance: from 30 hits on, none
 ;; has more than a percentage of the other.
-func jogo_equ () {
-    val a0 = J.atletas@0
-    val a1 = J.atletas@1
+func jogo_equ (j) {
+    val a0 = j.atletas@0
+    val a1 = j.atletas@1
     var p0 = a0.pontos
     var p1 = a1.pontos
     val equ = CONF.pontos.equilibrio.limite
@@ -177,31 +179,31 @@ func jogo_equ () {
 ;; clock (its first hit, or the key of the referee) to its last hit. What is
 ;; left is the time of the presentation less the time played and the time of
 ;; the falls.
-func _jogo_tempo () {
+func _jogo_tempo (j) {
     var ms   = 0
     var last = G.now
 
-    loop i,seq in J.seqs {
-        val t0 = (J.cronos@i).t
+    loop i,seq in j.seqs {
+        val t0 = (j.cronos@i).t
         if t0 != nil {
             set last = if #seq > 0 => (seq@#).t => t0
             set ms   = ms + (last - t0)
         }
     }
 
-    set J.passado  = ms // 1000
-    set J.restante = max(0, CONF.tempos.jogo - J.passado - jogo_desconto())
-    set J.ultimo   = last
+    set j.passado  = ms // 1000
+    set j.restante = max(0, CONF.tempos.jogo - j.passado - jogo_desconto(j))
+    set j.ultimo   = last
 }
 
 ;; The numbers of an athlete: its strongest hits count, by `kmh*kmh/50`; the
 ;; last hit of each sequence, which made the ball fall, does not.
-func _jogo_lado (jog) {
+func _jogo_lado (j, jog) {
     val kmhs = []
-    loop _,seq in J.seqs {
-        loop j in (#seq - 1) {
-            if (seq@j).jog == jog {
-                val kmh = (seq@j).kmh
+    loop _,seq in j.seqs {
+        loop k in (#seq - 1) {
+            if (seq@k).jog == jog {
+                val kmh = (seq@k).kmh
                 if kmh >= CONF.pontos.minima {
                     vector.insert(kmhs, kmh)
                 }
@@ -218,7 +220,7 @@ func _jogo_lado (jog) {
         set pontos = pontos + (kmhs@i * kmhs@i // 50)
     }
 
-    val a = J.atletas@jog
+    val a = j.atletas@jog
     set a.pontos = pontos
     set a.golpes = #kmhs
     set a.media  = soma * 100 // max(1,N)       ;; in hundredths
@@ -226,13 +228,13 @@ func _jogo_lado (jog) {
     set a.max    = if N == 0 => 0 => kmhs@0
 }
 
-func jogo_calc () {
-    _jogo_tempo()
-    _jogo_lado(0)
-    _jogo_lado(1)
+func jogo_calc (j) {
+    _jogo_tempo(j)
+    _jogo_lado(j, 0)
+    _jogo_lado(j, 1)
 
-    val ps = jogo_equ()
-    set J.total = ps@0 + ps@1
+    val ps = jogo_equ(j)
+    set j.total = ps@0 + ps@1
 }
 
 ;; ----------------------------------------------------------------------------
@@ -240,48 +242,48 @@ func jogo_calc () {
 ;; ----------------------------------------------------------------------------
 
 ;; The text of the report of a presentation, with the date `ts`.
-func jogo_relatorio (ts) {
+func jogo_relatorio (j, ts) {
     val manual = ifs {
-        J.manual == 0 => ""
-        J.manual  > 0 => " (" ++ J.quedas ++ "+" ++ J.manual ++ ")"
-        else          => " (" ++ J.quedas ++ J.manual ++ ")"
+        j.manual == 0 => ""
+        j.manual  > 0 => " (" ++ j.quedas ++ "+" ++ j.manual ++ ")"
+        else          => " (" ++ j.quedas ++ j.manual ++ ")"
     }
 
     var atletas = ""
-    loop i,a in J.atletas {
+    loop i,a in j.atletas {
         set atletas = atletas ++
             ns(NOMES@i ++ ":",15) ++ nf(a.pontos,5) ++ " pontos / " ++
             nf(a.golpes,3) ++ " golpes / " ++
             nf(a.media // 100,2) ++ "." ++ nf(a.media % 100,2) ++ " km/h\n"
     }
 
-    val ps      = jogo_equ()
-    val parcial = (J.atletas@0).pontos + (J.atletas@1).pontos
+    val ps      = jogo_equ(j)
+    val parcial = (j.atletas@0).pontos + (j.atletas@1).pontos
     val equ     = ps@0 + ps@1
 
     var out = ns("Data:",          15) ++ ts ++ "\n" ++
               ns("Versão:",        15) ++ conf_pars() ++ "\n" ++
               "\n" ++
-              ns("Descanso:",      15) ++ (J.descanso // 1000) ++ "\n" ++
-              ns("Quedas:",        15) ++ jogo_quedas() ++ manual ++ "\n" ++
-              ns("Tempo:",         15) ++ J.passado ++ "s + " ++ jogo_desconto() ++ "s das quedas\n" ++
+              ns("Descanso:",      15) ++ (j.descanso // 1000) ++ "\n" ++
+              ns("Quedas:",        15) ++ jogo_quedas(j) ++ manual ++ "\n" ++
+              ns("Tempo:",         15) ++ j.passado ++ "s + " ++ jogo_desconto(j) ++ "s das quedas\n" ++
               "\n" ++
               atletas ++
               "\n" ++
               ns("Parcial:",       15) ++ nf(parcial,5) ++ " pontos\n" ++
               ns("Desequilibrio:", 15) ++ nf(parcial - equ, 5) ++ " (-)\n" ++
               "\n" ++
-              ns("FINAL:",         15) ++ nf(J.total,5) ++ " pontos\n" ++
+              ns("FINAL:",         15) ++ nf(j.total,5) ++ " pontos\n" ++
               "\n"
 
-    loop i,seq in J.seqs {
+    loop i,seq in j.seqs {
         set out = out ++ "SEQUÊNCIA " ++ nf(i+1,2) ++ "\n============\n\nTEMPO   DIR   KMH\n-----   ---   ---\n"
-        val crono = J.cronos@i
+        val crono = j.cronos@i
         if crono.arbitro {
-            set out = out ++ nf(crono.t - J.inicio, 6) ++ "   cronômetro pelo árbitro\n"
+            set out = out ++ nf(crono.t - j.inicio, 6) ++ "   cronômetro pelo árbitro\n"
         }
         loop _,golpe in seq {
-            set out = out ++ nf(golpe.t - J.inicio, 6) ++ "   " ++
+            set out = out ++ nf(golpe.t - j.inicio, 6) ++ "   " ++
                       (if golpe.jog == 0 => "->" => "<-") ++ "   " ++
                       nf(golpe.kmh,3) ++ "\n"
         }
@@ -291,9 +293,9 @@ func jogo_relatorio (ts) {
 }
 
 ;; The line of a presentation in `resultados.csv`.
-func jogo_csv (ts) {
-    var out = ts ++ " ; " ++ J.total ++ " ; " ++ jogo_quedas() ++ " ; " ++ (J.descanso // 1000) ++ " ; "
-    loop i,a in J.atletas {
+func jogo_csv (j, ts) {
+    var out = ts ++ " ; " ++ j.total ++ " ; " ++ jogo_quedas(j) ++ " ; " ++ (j.descanso // 1000) ++ " ; "
+    loop i,a in j.atletas {
         set out = out ++ NOMES@i ++ " ; " ++ a.pontos ++ " ; " ++ a.golpes ++ " ; " ++ f100(a.media) ++ " ; "
     }
     out ++ "\n"
@@ -304,7 +306,7 @@ func jogo_csv (ts) {
 ;; ----------------------------------------------------------------------------
 
 [
-    VERSAO = VERSAO, CONF = CONF, G = G, J = J, NOMES = NOMES,
+    VERSAO = VERSAO, CONF = CONF, G = G, jogo_novo = jogo_novo, NOMES = NOMES,
     min = min, max = max, ns = ns, nf = nf, f100 = f100,
     conf_load = conf_load, conf_pars = conf_pars, conf_ataques = conf_ataques,
     esquenta_resta = esquenta_resta, descanso_resta = descanso_resta,
