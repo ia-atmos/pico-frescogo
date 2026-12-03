@@ -47,8 +47,8 @@
 >>> [0169] <- 718 <<<
 [016976] snd laser.wav
 >>> [0176] -- 000 <<<
-[020576] snd fall.wav
-[021576] snd start.wav
+[020572] snd fall.wav
+[021572] snd start.wav
 [022272] snd fall.wav
 [022382] snd queda2.wav
 === frescogo-TESTE-Atleta 1-Atleta 2.txt
