@@ -14,7 +14,6 @@ pin CONF = []
 ;; THE PROGRAM: the state apart from the game.
 pin G = [
     now    = 0,         ;; the time, in milliseconds
-    micros = 0,         ;; the time, in microseconds
     radar  = nil,       ;; the serial line of the radar, or nil
     inv    = false,     ;; the athletes changed sides
     zer    = 0,         ;; the side of the first athlete
@@ -89,19 +88,11 @@ func f100 (n) {
 
 ;; THE WARM-UP: the athletes play for `tempos.esquenta` seconds from the
 ;; serve, with no falls. The screen shows only the speeds and the time: no
-;; points, no report, no record.
-pin E = [
-    inicio = nil,       ;; the time of the serve
-    golpes = [],        ;; the hits [t=, jog=, kmh=], for the screen
-]
+;; points, no report, no record (see `Esquenta`, in `frescogo.atm`).
 
-;; The time that is left of a warm-up, in seconds.
-func esquenta_resta () {
-    if E.inicio == nil {
-        CONF.tempos.esquenta
-    } else {
-        max(0, CONF.tempos.esquenta - ((G.now - E.inicio) // 1000))
-    }
+;; The time that is left of a warm-up served at `inicio`, in seconds.
+func esquenta_resta (inicio) {
+    max(0, CONF.tempos.esquenta - ((G.now - inicio) // 1000))
 }
 
 ;; ----------------------------------------------------------------------------
@@ -313,7 +304,7 @@ func jogo_csv (ts) {
 ;; ----------------------------------------------------------------------------
 
 [
-    VERSAO = VERSAO, CONF = CONF, G = G, J = J, E = E, NOMES = NOMES,
+    VERSAO = VERSAO, CONF = CONF, G = G, J = J, NOMES = NOMES,
     min = min, max = max, ns = ns, nf = nf, f100 = f100,
     conf_load = conf_load, conf_pars = conf_pars, conf_ataques = conf_ataques,
     esquenta_resta = esquenta_resta, descanso_resta = descanso_resta,

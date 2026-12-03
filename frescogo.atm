@@ -25,7 +25,6 @@ val serial = import "serial.atm"
 val CONF   = jogo.CONF
 val G      = jogo.G
 val J      = jogo.J
-val E      = jogo.E
 val NOMES  = jogo.NOMES
 val min    = jogo.min
 val max    = jogo.max
@@ -64,9 +63,10 @@ jogo.conf_load(os.getenv("FRESCOGO_CONF") || "data/conf.atm")
 ;; expires in between.
 
 spawn {
+    var micros = 0
     loop dt on :clock {
-        set G.micros = G.micros + dt
-        set G.now      = G.micros // 1000
+        set micros = micros + dt
+        set G.now  = micros // 1000
     }
 }
 
@@ -536,38 +536,44 @@ task Apresentacao () {
 
 ;; THE WARM-UP (`E`, in `jogo.atm`).
 task Esquenta () {
-    set E.inicio = nil
-    vector.clear(E.golpes)
+    val golpes = []         ;; the hits [t=, jog=, kmh=], for the screen
     som(:reinicio)
 
     ;; its regions of the screen
     spawn tela.Recorde(\{ false })
 
+    ;; what the clock shows: the whole time, until the serve
+    var resta = \{ CONF.tempos.esquenta }
+
     ;; CTRL-S ends it at any moment
     watching :comando until (it.key == "S") {
-        spawn tela.Relogio(esquenta_resta, false)
-
-        await PreJogo()
+        par :any {
+            await PreJogo()
+        } with {
+            await tela.Relogio(resta, false)
+        }
         spawn tela.Pisca("AQUECIMENTO")      ;; in the middle, after the pre-game
 
-        set E.inicio = G.now
+        val inicio = G.now
+        set resta = \{ esquenta_resta(inicio) }
+        spawn tela.Relogio(resta, false)
         som(:saque)
         if G.radar != nil {
             radar.radar_clear()
         }
         val ultimo = [t=nil, jog=nil]
         pin leitor = spawn (if G.radar != nil => Leitor.Radar => Leitor.Teclado)(ultimo)
-        spawn tela.Ultimos(E.golpes)
+        spawn tela.Ultimos(golpes)
         spawn {
-            await :quadro until esquenta_resta() <= CONF.tempos.aviso
+            await :quadro until resta() <= CONF.tempos.aviso
             som(:aviso)
         }
 
         val func golpe_e (g) {
-            vector.insert(E.golpes, [t=g.t, jog=g.jog, kmh=g.kmh])
+            vector.insert(golpes, [t=g.t, jog=g.jog, kmh=g.kmh])
             som_golpe(g.kmh)
         }
-        watching :quadro until esquenta_resta() <= 0 {
+        watching :quadro until resta() <= 0 {
             golpe_e(await :golpe until it.kmh >= CONF.radar.saque)    ;; the serve
             loop h on :golpe {
                 golpe_e(h)
@@ -575,7 +581,8 @@ task Esquenta () {
         }
     }
 
-    spawn tela.Relogio(esquenta_resta, true)             ;; red, at the end
+    val fim = resta()
+    spawn tela.Relogio(\{ fim }, true)       ;; red, stopped, at the end
     som(:fim)
     await false
 }
