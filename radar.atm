@@ -81,10 +81,10 @@ func radar () {
 
     ;; a hit only when all the readings are in the same direction, with the
     ;; highest of their speeds
-    if !iter.all(R.leituras, \{ it.dir == dir }) {
+    if !(R.leituras -> iter.v -> all \{ it.dir == dir } -> run) {
         return :duvida
     }
-    val vel = iter.max(iter.map(R.leituras, \{ it.kmh }))
+    val vel = R.leituras -> iter.v -> map \{ it.kmh } -> iter.max -> run
 
     ;; too soon after the last hit: `oposi` for a hit of the other side,
     ;; which is expected; `igual` for one of the same side

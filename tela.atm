@@ -189,7 +189,7 @@ task Rotulos (nomes) {
 task Digita (nomes, idx) {
     val func rotulo () {
         var r = nil
-        loop _, t in ROTULOS {
+        loop t in ROTULOS {
             if t.pub == idx {
                 set r = t
             }
@@ -293,7 +293,7 @@ task Ultimos (golpes) {
     in <:tela> C.meio, do {
         loop on :tela {
             var de = nil
-            loop i in (1,2) {
+            loop i in (1, 3) {
                 val golpe = golpes@(#golpes-i)
                 if (golpe == nil) || (golpe.jog == de) {
                     skip            ;; the same athlete gave the last two hits
