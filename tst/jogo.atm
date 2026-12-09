@@ -1,4 +1,4 @@
-import string, vector, io, to
+import string, vector, iter, io, to
 ;; The test of the score: reads a script of `oracle/` from the standard
 ;; input, and prints what the oracle prints (see `oracle/README.md`).
 ;;
@@ -14,17 +14,17 @@ pin NOMES = [CONF.nomes.esq, CONF.nomes.dir, CONF.nomes.arbitro]
 ;; A field of `conf.json`, as the original names it, and its path in
 ;; `data/conf.atm`.
 val CAMPOS = [
-    tempo      = [:tempos, "jogo"],
-    queda      = [:tempos, "queda"],
-    descanso   = [:tempos, "descanso"],
-    ataques    = [:pontos, "golpes"],
-    minima     = [:pontos, "minima"],
-    equilibrio = [:pontos, "equilibrio", "limite"],
-    saque      = [:radar, "saque"],
-    lado_radar = [:radar, "lado"],
+    tempo      = [:tempos, :jogo],
+    queda      = [:tempos, :queda],
+    descanso   = [:tempos, :descanso],
+    ataques    = [:pontos, :golpes],
+    minima     = [:pontos, :minima],
+    equilibrio = [:pontos, :equilibrio, :limite],
+    saque      = [:radar, :saque],
+    lado_radar = [:radar, :lado],
 ]
 func conf (key, v) {
-    val c = CAMPOS@key
+    val c = CAMPOS@(to.tag(key, true))
     if c == nil {
         throw "conf : invalid key : " ++ key
     }
@@ -44,19 +44,15 @@ func estado (e, seq) {
 
 func atleta (i) {
     val a = jogo.jogo_atleta(j, i)
-    a.pontos ++ "," ++ a.golpes ++ "," ++ a.media ++ "," ++ a.min ++ "," ++ a.max ++ "/" ++ jogo.conf_ataques(i)
+    string.format("%d,%d,%d,%d,%d/%d", a.pontos, a.golpes, a.media, a.min, a.max, jogo.conf_ataques(i))
 }
 
 func print_calc () {
     val ps = jogo.jogo_equ(jogo.jogo_atletas(j))
     val t  = jogo.jogo_tempo(j)
-    io.write("calc" ++
-        " tempo="  ++ t.passado ++ "," ++ t.restante ++ "," ++ (if corre => (t.restante - jogo.jogo_corrido(j)) => t.restante) ++
-        " total="  ++ (ps@0 + ps@1) ++
-        " equ="    ++ ps@0 ++ "," ++ ps@1 ++
-        " desconto=" ++ jogo.jogo_desconto(j) ++
-        " jog0="   ++ atleta(0) ++
-        " jog1="   ++ atleta(1) ++ "\n")
+    val mostra = if corre => (t.restante - jogo.jogo_corrido(j)) => t.restante
+    io.write(string.format("calc tempo=%d,%d,%d total=%d equ=%d,%d desconto=%d jog0=%s jog1=%s\n",
+        t.passado, t.restante, mostra, ps@0 + ps@1, ps@0, ps@1, jogo.jogo_desconto(j), atleta(0), atleta(1)))
 }
 
 var jogando = "sacando"     ;; `ESTADO_JOGANDO`, which lasts between states
@@ -64,8 +60,8 @@ var jogando = "sacando"     ;; `ESTADO_JOGANDO`, which lasts between states
 loop {
     val line = io.read()
     until line == nil
-    val w = string.split(line)
-    if (#w == 0) || (string.sub(w@0, 0, 0) ?? ("#")) {
+    val w = (line, " ") -> iter.slices -> filter \{ #it > 0 } -> map \{ to.bytes(it) } -> to.vector
+    if (#w == 0) || ((w@0)@0 == '#') {
         skip
     }
     match w@0 {

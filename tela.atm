@@ -1,4 +1,4 @@
-import math, os, is
+import math, os, is, string, to
 ;; The screen of the scoreboard: panels, each a layer of pico, placed in the
 ;; window by percentages:
 ;;
@@ -335,7 +335,7 @@ task Descanso (resta, fim) {
         loop on :tela {
             val s   = resta()
             val cor = if s < 0 => VERMELHO => claro
-            texto(math.abs(s) ++ " s", 0.5, 0.83, 0.093, cor, :C)
+            texto(to.string(math.abs(s)) ++ " s", 0.5, 0.83, 0.093, cor, :C)
             poe(IMG.descanso, 0.32, 0.83, 0.067)
             if s < 0 {
                 texto("(ESGOTADO)", 0.5, 0.92, 0.053, cor, :C)
@@ -364,7 +364,7 @@ func tela_atleta (j, esq, jog) {
 
     val limite = jogo.conf_ataques(jog)
     texto(a.golpes, m, 0.17, 0.17, (if (limite > 0) && (a.golpes >= limite) => VERMELHO => PRETO), :C)
-    texto("/" ++ limite, m + largura(a.golpes, 0.17)/2 + 0.02, 0.25, 0.053, CINZA, :SW)
+    texto("/" ++ to.string(limite), m + largura(a.golpes, 0.17)/2 + 0.02, 0.25, 0.053, CINZA, :SW)
 
     texto(a.media // 100, m, 0.5, 0.17, PRETO, :C)
     texto("." ++ nf(a.media % 100, 2), m + largura(a.media // 100, 0.17)/2, 0.56, 0.067, PRETO, :W)
@@ -406,7 +406,7 @@ task Pontos (j) {
             ;; how it is made: the points of each athlete, with the balance
             val ps = jogo.jogo_equ(jogo.jogo_atletas(j))
             texto(ps@0 + ps@1, 0.5, 0.63, 0.37, BRANCO, :C)
-            texto("(" ++ ps@0 ++ " + " ++ ps@1 ++ ")", 0.5, 0.89, 0.04, CINZA, :C)
+            texto(string.format("(%d + %d)", ps@0, ps@1), 0.5, 0.89, 0.04, CINZA, :C)
         }
     }
 }

@@ -45,7 +45,7 @@ val max = math.max
 func len (str) {
     var n = 0
     loop i in #str {
-        val c = string.byte(str, i)
+        val c = str@i
         if (c < 0x80) || (c >= 0xC0) {
             set n = n + 1
         }
@@ -55,7 +55,7 @@ func len (str) {
 
 ;; `str` with spaces up to `n` characters.
 func ns (str, n) {
-    str ++ string.rep(" ", max(0, n - len(str)))
+    str ++ vector.repeat(" ", max(0, n - len(str)))
 }
 
 ;; `n` with at least `digits` digits, with zeros.
@@ -64,7 +64,7 @@ func nf (n, digits) {
         "-" ++ nf(-n, digits)
     } else {
         val s = to.string(n)
-        string.rep("0", max(0, digits - #s)) ++ s
+        vector.repeat("0", max(0, digits - #s)) ++ s
     }
 }
 
@@ -72,9 +72,9 @@ func nf (n, digits) {
 ;; (`float(n)/100` of Java, as a string).
 func f100 (n) {
     val d = n % 100
-    (n // 100) ++ "." ++ ifs {
+    to.string(n // 100) ++ "." ++ ifs {
         d == 0      => "0"
-        d % 10 == 0 => d // 10
+        d % 10 == 0 => to.string(d // 10)
         else        => nf(d,2)
     }
 }
@@ -108,7 +108,7 @@ func conf_load (path) {
 func conf_pars () {
     "v" ++ VERSAO ++ " / " ++
     (if G.radar != nil => "radar" => "sem radar") ++ " / " ++
-    CONF.tempos.jogo ++ "s"
+    to.string(CONF.tempos.jogo) ++ "s"
 }
 
 
@@ -246,8 +246,8 @@ func jogo_relatorio (j, nomes, ts) {
     val tempo = jogo_tempo(j)
     val manual = ifs {
         j.manual == 0 => ""
-        j.manual  > 0 => " (" ++ j.quedas ++ "+" ++ j.manual ++ ")"
-        else          => " (" ++ j.quedas ++ j.manual ++ ")"
+        j.manual  > 0 => string.format(" (%d+%d)", j.quedas, j.manual)
+        else          => string.format(" (%d%d)",  j.quedas, j.manual)
     }
 
     var atletas = ""
@@ -265,9 +265,9 @@ func jogo_relatorio (j, nomes, ts) {
     var out = ns("Data:",          15) ++ ts ++ "\n" ++
               ns("Versão:",        15) ++ conf_pars() ++ "\n" ++
               "\n" ++
-              ns("Descanso:",      15) ++ (j.descanso // 1000) ++ "\n" ++
-              ns("Quedas:",        15) ++ jogo_quedas(j) ++ manual ++ "\n" ++
-              ns("Tempo:",         15) ++ tempo.passado ++ "s + " ++ jogo_desconto(j) ++ "s das quedas\n" ++
+              ns("Descanso:",      15) ++ to.string(j.descanso // 1000) ++ "\n" ++
+              ns("Quedas:",        15) ++ to.string(jogo_quedas(j)) ++ manual ++ "\n" ++
+              ns("Tempo:",         15) ++ string.format("%ds + %ds das quedas\n", tempo.passado, jogo_desconto(j)) ++
               "\n" ++
               atletas ++
               "\n" ++
@@ -295,9 +295,9 @@ func jogo_relatorio (j, nomes, ts) {
 
 ;; The line of a presentation in `resultados.csv`.
 func jogo_csv (j, nomes, ts) {
-    var out = ts ++ " ; " ++ jogo_total(j) ++ " ; " ++ jogo_quedas(j) ++ " ; " ++ (j.descanso // 1000) ++ " ; "
+    var out = ts ++ string.format(" ; %d ; %d ; %d ; ", jogo_total(j), jogo_quedas(j), j.descanso // 1000)
     loop i,a in jogo_atletas(j) {
-        set out = out ++ nomes@i ++ " ; " ++ a.pontos ++ " ; " ++ a.golpes ++ " ; " ++ f100(a.media) ++ " ; "
+        set out = out ++ nomes@i ++ string.format(" ; %d ; %d ; %s ; ", a.pontos, a.golpes, f100(a.media))
     }
     out ++ "\n"
 }

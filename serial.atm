@@ -1,4 +1,4 @@
-import string
+import string, vector, to
 ;; A serial line, over POSIX: what the scoreboard uses of the serial library
 ;; of Processing (`Serial.list`, `new Serial`, `read`, `readBytes`, `clear`).
 ;;
@@ -137,11 +137,11 @@ func serial.byte (fd) {
 
 ;; The next `n` bytes, as a string.
 func serial.bytes (fd, n) {
-    var s = ""
+    val bs = []
     loop in n {
-        set s = s ++ string.char(serial.byte(fd))
+        vector.insert(bs, serial.byte(fd))
     }
-    s
+    to.bytes(bs)
 }
 
 ;; Discards what arrived and was not read.

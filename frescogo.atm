@@ -88,19 +88,19 @@ val radar = import "radar.atm"
 ;; SOUNDS
 ;; ----------------------------------------------------------------------------
 
-pin SOM = []            ;; the sounds, by the names of their files
+pin SOM = []            ;; the sounds, by the names of their files, as tags
 loop _,arq in CONF.som {
-    if type(arq) == :string {
-        set SOM@arq = pico.sound.load("data/snds/" ++ arq)
+    if arq ?? :bytes {
+        set SOM@(to.tag(arq, true)) = pico.sound.load("data/snds/" ++ arq)
     }
 }
 loop _,g in CONF.som.golpes {
-    set SOM@(g@1) = pico.sound.load("data/snds/" ++ g@1)
+    set SOM@(to.tag(g@1, true)) = pico.sound.load("data/snds/" ++ g@1)
 }
 
 func toca (arq) {
     trace("snd " ++ arq)
-    pico.output.sound(SOM@arq)
+    pico.output.sound(SOM@(to.tag(arq, true)))
 }
 
 func som (nome) {
@@ -187,7 +187,7 @@ task Nome (idx) {
             (e.key == :Return) || (e.key == :"Keypad Enter") => break
             (e.key == :Backspace) && (!e.ctrl) => {
                 val nome = NOMES@idx
-                set NOMES@idx = if #nome <= 1 => "" => string.sub(nome, 0, #nome-2)
+                set NOMES@idx = if #nome <= 1 => "" => to.bytes(nome@(0, #nome-1))
             }
             c != nil => {
                 set NOMES@idx = NOMES@idx ++ c
