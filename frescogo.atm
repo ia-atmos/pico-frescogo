@@ -88,23 +88,27 @@ val radar = import "radar.atm"
 ;; SOUNDS
 ;; ----------------------------------------------------------------------------
 
-pin SOM = []            ;; the sounds, by the names of their files, as tags
-loop _,arq in CONF.som {
+;; The sounds of `som`, by the same names (`SOM.queda`), and those of the
+;; hits, in the order of `som.golpes`.
+pin SOM = [golpes=[]]
+loop k, arq in CONF.som {
     if arq ?? :bytes {
-        set SOM@(to.tag(arq, true)) = pico.sound.load("data/snds/" ++ arq)
+        set SOM@k = pico.sound.load("data/snds/" ++ arq)
     }
 }
-loop _,g in CONF.som.golpes {
-    set SOM@(to.tag(g@1, true)) = pico.sound.load("data/snds/" ++ g@1)
+loop _, g in CONF.som.golpes {
+    vector.insert(SOM.golpes, pico.sound.load("data/snds/" ++ g@1))
 }
 
-func toca (arq) {
+;; Plays `snd`, the sound of the file `arq`.
+func toca (arq, snd) {
     trace("snd " ++ arq)
-    pico.output.sound(SOM@(to.tag(arq, true)))
+    pico.output.sound(snd)
 }
 
+;; The sound `nome` of `som`, as `som(:queda)`.
 func som (nome) {
-    toca(CONF.som@nome)
+    toca(CONF.som@nome, SOM@nome)
 }
 
 ;; The sound of a hit, by its speed: none below `som.minima`.
@@ -112,9 +116,9 @@ func som_golpe (kmh) {
     if kmh < CONF.som.minima {
         return
     }
-    loop _,g in CONF.som.golpes {
+    loop i, g in CONF.som.golpes {
         if kmh < g@0 {
-            toca(g@1)
+            toca(g@1, SOM.golpes@i)
             break
         }
     }
@@ -393,7 +397,7 @@ task Sequencia (j, tecla) {
             set crono.t = if g == :arbitro => G.now => g.t
             set j.descanso = j.descanso + descanso_espera(saque, crono.t)
             if g == :arbitro {
-                toca(CONF.som.arbitro)
+                som(:arbitro)
                 set crono.arbitro = true
                 emit @:global :leitura        ;; the silence counts from here
             } else {

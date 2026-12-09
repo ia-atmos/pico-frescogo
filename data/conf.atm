@@ -1,4 +1,4 @@
-;; The configuration of FrescoGO!: a table of Atmos (read with `X.load`),
+;; The configuration of FrescoGO!: a table of Atmos (read with `data.load`),
 ;; which takes the place of `conf.json` of the original (v4.1.0). Each value
 ;; is apart from the others: none is computed from another one.
 
