@@ -1,3 +1,4 @@
+import string, vector, io, to
 ;; The test of the score: reads a script of `oracle/` from the standard
 ;; input, and prints what the oracle prints (see `oracle/README.md`).
 ;;
@@ -31,14 +32,14 @@ func conf (key, v) {
     loop i in (#c - 1) {
         set t = t@(c@i)
     }
-    set t@(c@(#c-1)) = if key == "lado_radar" => (tonumber(v) - 1) => tonumber(v)
+    set t@(c@(#c-1)) = if key ?? ("lado_radar") => (to.number(v) - 1) => to.number(v)
 }
 
 ;; The states, as the original names them (`G.estado` and `ESTADO_JOGANDO`):
 ;; the port only needs to know if the clock runs, between the hits.
 var corre = false
 func estado (e, seq) {
-    set corre = (e == "jogando") && (seq == "jogando")
+    set corre = (e ?? ("jogando")) && (seq ?? ("jogando"))
 }
 
 func atleta (i) {
@@ -64,37 +65,37 @@ loop {
     val line = io.read()
     until line == nil
     val w = string.split(line)
-    if (#w == 0) || (string.sub(w@0, 0, 0) == "#") {
+    if (#w == 0) || (string.sub(w@0, 0, 0) ?? ("#")) {
         skip
     }
     match w@0 {
-        "conf"     => conf(w@1, w@2)
-        "radar"    => set G.radar = if w@1 == "1" => true => nil
-        "inicio"   => set j.inicio = tonumber(w@1)
-        "estado"   => {
+        ("conf")     => conf(w@1, w@2)
+        ("radar")    => set G.radar = if w@1 ?? ("1") => true => nil
+        ("inicio")   => set j.inicio = to.number(w@1)
+        ("estado")   => {
             set jogando = w@2 || jogando
             estado(w@1, jogando)
         }
-        "now"      => set G.now = tonumber(w@1)
-        "nome"     => set NOMES@(tonumber(w@1)) = w@2
-        "seq"      => {
+        ("now")      => set G.now = to.number(w@1)
+        ("nome")     => set NOMES@(to.number(w@1)) = w@2
+        ("seq")      => {
             vector.insert(j.seqs, [])
             vector.insert(j.cronos, [arbitro=false])
         }
-        "crono"    => set j.cronos@(#j.cronos-1) = [t=tonumber(w@1), arbitro=true]
-        "hit"      => {
-            val t = tonumber(w@1)
-            vector.insert(j.seqs@#, [t=t, jog=tonumber(w@2), kmh=tonumber(w@3)])
+        ("crono")    => set j.cronos@(#j.cronos-1) = [t=to.number(w@1), arbitro=true]
+        ("hit")      => {
+            val t = to.number(w@1)
+            vector.insert(j.seqs@#, [t=t, jog=to.number(w@2), kmh=to.number(w@3)])
             val crono = j.cronos@(#j.cronos-1)
             if crono.t == nil {
                 set crono.t = t     ;; the first hit starts the clock
             }
         }
-        "quedas"   => set j.quedas = tonumber(w@1)
-        "manual"   => set j.manual = tonumber(w@1)
-        "descanso" => set j.descanso = tonumber(w@1)
-        "calc"     => print_calc()
-        "report"   => io.write(jogo.jogo_relatorio(j, NOMES, w@1))
+        ("quedas")   => set j.quedas = to.number(w@1)
+        ("manual")   => set j.manual = to.number(w@1)
+        ("descanso") => set j.descanso = to.number(w@1)
+        ("calc")     => print_calc()
+        ("report")   => io.write(jogo.jogo_relatorio(j, NOMES, w@1))
         else       => throw "invalid command : " ++ w@0
     }
 }

@@ -1,3 +1,4 @@
+import string
 ;; A serial line, over POSIX: what the scoreboard uses of the serial library
 ;; of Processing (`Serial.list`, `new Serial`, `read`, `readBytes`, `clear`).
 ;;
@@ -116,18 +117,18 @@ pin serial = []
 
 ;; The last port of the list, or nil if there is none.
 func serial.last () {
-    `:value ({ char p[300]; fresco_serial_last(p, sizeof(p)) ? a_strz(p) : a_nil(); })`
+    `:bytes ({ static char p[300]; fresco_serial_last(p, sizeof(p)) ? p : NULL; })`
 }
 
 ;; Opens the line, and evaluates to it (a number), or to nil.
 func serial.open (path) {
-    val fd = `:number fresco_serial_open(A_STR_OF($path)->s)`
+    val fd = `:number fresco_serial_open($path:text)`
     if fd < 0 => nil => fd
 }
 
 ;; The next byte, waiting for it.
 func serial.byte (fd) {
-    val c = `:number fresco_serial_byte((int)a_dbl($fd))`
+    val c = `:number fresco_serial_byte($fd:int)`
     if c < 0 {
         throw "serial : the line was closed"
     }
@@ -145,11 +146,11 @@ func serial.bytes (fd, n) {
 
 ;; Discards what arrived and was not read.
 func serial.clear (fd) {
-    `tcflush((int)a_dbl($fd), TCIFLUSH);`
+    `tcflush($fd:int, TCIFLUSH);`
 }
 
 func serial.close (fd) {
-    `close((int)a_dbl($fd));`
+    `close($fd:int);`
 }
 
 serial

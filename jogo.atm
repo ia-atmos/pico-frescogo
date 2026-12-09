@@ -1,3 +1,4 @@
+import math, string, vector, io, to, data
 ;; The configuration and the score of FrescoGO!, as `placar.pde` of v4.1.0
 ;; computes them.
 ;;
@@ -62,7 +63,7 @@ func nf (n, digits) {
     if n < 0 {
         "-" ++ nf(-n, digits)
     } else {
-        val s = tostring(n)
+        val s = to.string(n)
         string.rep("0", max(0, digits - #s)) ++ s
     }
 }
@@ -95,7 +96,7 @@ func esquenta_resta (inicio) {
 func conf_load (path) {
     val c = do {
         pin f = io.open(path)
-        X.load(io.read(f, :all))
+        data.load(io.read(f, :all))
     }
     loop k, v in c {
         set CONF@k = v

@@ -1,3 +1,4 @@
+import math, to
 ;; The drawing that the screen uses, over pico: boxes, discs, lines, text,
 ;; and images, each with all that it needs as arguments. The positions and
 ;; the sizes are fractions of the current layer (a panel of the screen): x
@@ -81,14 +82,14 @@ func fonte (path) {
 
 ;; The width of a text of height `h`.
 func largura (str, h) {
-    val s = tostring(str)
+    val s = to.string(str)
     if #s == 0 => 0 => pico.get.text(['%', h=h], s).w
 }
 
 ;; A text of height `h`, placed by the point (x,y) and the anchor `onde` of
 ;; its box (`:C`, `:N`, `:S`, `:W`, `:E`, ...).
 func texto (str, x, y, h, cor, onde) {
-    val s = tostring(str)
+    val s = to.string(str)
     if #s == 0 {
         return
     }

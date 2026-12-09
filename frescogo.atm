@@ -1,3 +1,4 @@
+import string, vector, os, io, is, to
 ;; FrescoGO! in Atmos, over pico.
 ;;
 ;; The scoreboard of `placar/placar.pde` (v4.1.0), written for Atmos: the flow
@@ -127,11 +128,11 @@ func som_golpe (kmh) {
 
 ;; The character of a key in a name: a letter, or `_`.
 func letra (e) {
-    val k = e.key
+    val k = to.string(e.key, true)      ;; the name of the key, as `A` or `Up`
     ifs {
         e.ctrl => nil
-        (#k == 1) && (k >= "A") && (k <= "Z") => if e.shift != e.caps => k => string.lower(k)
-        (k == "-") && e.shift => "_"
+        (#k == 1) && (k@0 >= 'A') && (k@0 <= 'Z') => if e.shift != e.caps => k => string.lower(k)
+        (e.key == :"-") && e.shift => "_"
         else => nil
     }
 }
@@ -183,8 +184,8 @@ task Nome (idx) {
         val e = await :key.dn
         val c = letra(e)
         ifs {
-            (e.key == "Return") || (e.key == "Keypad Enter") => break
-            (e.key == "Backspace") && (!e.ctrl) => {
+            (e.key == :Return) || (e.key == :"Keypad Enter") => break
+            (e.key == :Backspace) && (!e.ctrl) => {
                 val nome = NOMES@idx
                 set NOMES@idx = if #nome <= 1 => "" => string.sub(nome, 0, #nome-2)
             }
@@ -200,10 +201,9 @@ task Nome (idx) {
 ;; `tempos.segurar` seconds, and only once while it is held. Each command is
 ;; emitted to every task as `:comando [key=]`.
 task Teclas (livres) {
-    val setas = ["Up", "Down", "Left", "Right"]
-    val ctrls = ["Left Ctrl", "Right Ctrl"]         ;; CTRL itself is no command
-    loop e on :key.dn until (e.ctrl && !X.in(e.key, ctrls)) {
-        if X.in(e.key, setas) || X.in(e.key, livres) {
+    val setas = [:Up, :Down, :Left, :Right]
+    loop e on :key.dn -> filter \{ it.ctrl && (it.key !? :Ctrl) } {     ;; CTRL itself is no command
+        if is.in(e.key, setas) || is.in(e.key, livres) {
             emit @:global :comando [key=e.key]
         } else {
             val segurar = CONF.tempos.segurar * 1s
@@ -227,16 +227,16 @@ task Teclas (livres) {
 ;; (CTRL-UP).
 task PreJogo () {
     solo :key {
-        spawn Teclas(["0", "1", "2", "I", "A"])
+        spawn Teclas([:"0", :"1", :"2", :I, :A])
         spawn tela.Aviso("PRÉ-JOGO")
         pin ausente = if G.radar == nil => spawn tela.SemRadar() => nil
         loop {
-            val e = await :comando until X.in(it.key, ["Up", "0", "1", "2"])
-            until e.key == "Up"
+            val e = await :comando -> filter \{ is.in(it.key, [:Up, :"0", :"1", :"2"]) }
+            until e.key == :Up
             match e.key {
-                "1" => await Nome(0)
-                "2" => await Nome(1)
-                "0" => await Nome(2)
+                :"1" => await Nome(0)
+                :"2" => await Nome(1)
+                :"0" => await Nome(2)
             }
         }
     }
@@ -248,11 +248,11 @@ task PreJogo () {
 ;; CTRL-=, took the time that was left). Meanwhile, the referee may undo the
 ;; last sequence (CTRL-BACKSPACE).
 task Saque (j, queda) {
-    val ok, saque = watching :quadro until jogo_restante(j) <= 0 {
+    val ok, saque = watching :quadro -> filter \{ jogo_restante(j) <= 0 } {
         par :any {
             loop {
-                val e = await :comando until X.in(it.key, ["Up", "Backspace"])
-                until e.key == "Up"
+                val e = await :comando -> filter \{ is.in(it.key, [:Up, :Backspace]) }
+                until e.key == :Up
                 desfaz(j)                ;; CTRL-BACKSPACE
             }
             :tecla
@@ -313,8 +313,8 @@ task Leitor.Radar (_) {
 ;; arrow of a hit is on the screen at once.
 task Leitor.Teclado (ultimo) {
     pin setas = tasks()
-    loop e on :key.dn until ((!e.ctrl) && X.in(e.key, ["Left", "Right"])) {
-        spawn @setas tela.Seta(e.key == "Left")
+    loop e on :key.dn -> filter \{ (!it.ctrl) && is.in(it.key, [:Left, :Right]) } {
+        spawn @setas tela.Seta(e.key == :Left)
         emit @:global :leitura
         if ultimo.t != nil {
             val dt  = G.now - ultimo.t
@@ -322,7 +322,7 @@ task Leitor.Teclado (ultimo) {
             emit @:parent :golpe [t=ultimo.t, jog=ultimo.jog, kmh=kmh]
         }
         set ultimo.t   = G.now
-        set ultimo.jog = if e.key == "Left" => G.zer => G.one
+        set ultimo.jog = if e.key == :Left => G.zer => G.one
     }
 }
 
@@ -352,10 +352,10 @@ task Sequencia (j, tecla) {
 
     val fim = par :any {
         ;; the referee marks the fall
-        await :comando until (it.key == "Down")
+        await :comando -> filter \{ it.key == :Down }
         :queda
     } with {
-        await :quadro until jogo_restante(j) <= 0
+        await :quadro -> filter \{ jogo_restante(j) <= 0 }
         :tempo
     } with {
         ;; THE SERVE: until the first hit, which the radar only takes with
@@ -363,23 +363,23 @@ task Sequencia (j, tecla) {
         ;; spite of the radar (CTRL-UP again, once the key of the serve was
         ;; released: a key held repeats); before it, the referee may undo
         val g = par :any {
-            await :comando until (it.key == "Backspace")
+            await :comando -> filter \{ it.key == :Backspace }
             :desfeita
         } with {
             if tecla {
-                await :key.up until (it.key == "Up")
+                await :key.up -> filter \{ it.key == :Up }
             }
-            await :comando until (it.key == "Up")
+            await :comando -> filter \{ it.key == :Up }
             :arbitro
         } with {
-            await :golpe until it.kmh >= CONF.radar.saque
+            await :golpe -> filter \{ it.kmh >= CONF.radar.saque }
         } with {
             ;; the rest runs while the athletes serve
             val func resta () {
                 descanso_resta(j, descanso_espera(saque, G.now))
             }
             spawn {
-                await :quadro until resta() < 0
+                await :quadro -> filter \{ resta() < 0 }
                 emit @:global :descanso.esgotado
             }
             await Tempos(\{ jogo_restante(j) }, resta)
@@ -458,8 +458,8 @@ func termina (j) {
     tela.desenha()
     pico.output.draw.layers()       ;; the panels, on the window
 
-    val ts = os.getenv("FRESCOGO_TS") || `:string fresco_ts()`
-    `mkdir(A_STR_OF($REL)->s, 0777);`
+    val ts = os.getenv("FRESCOGO_TS") || `:bytes fresco_ts()`
+    `mkdir($REL:text, 0777);`
     val nome = REL ++ "/frescogo-" ++ ts ++ "-" ++ NOMES@0 ++ "-" ++ NOMES@1
 
     pico.output.screenshot(pico.layer.window, nome ++ "-placar.png")
@@ -487,8 +487,8 @@ task Apresentacao () {
 
     ;; the falls that the referee adds (CTRL-=) or removes (CTRL--)
     spawn {
-        loop e on :comando until X.in(it.key, ["-", "="]) {
-            set j.manual = j.manual + (if e.key == "=" => 1 => -1)
+        loop e on :comando -> filter \{ is.in(it.key, [:"-", :"="]) } {
+            set j.manual = j.manual + (if e.key == :"=" => 1 => -1)
         }
     }
 
@@ -500,14 +500,14 @@ task Apresentacao () {
     ;; the rest that ran out, in a serve or after it
     spawn {
         loop {
-            await :seq.quadro until jogo_restante(j) >  CONF.tempos.aviso
-            await :seq.quadro until jogo_restante(j) <= CONF.tempos.aviso
+            await :seq.quadro -> filter \{ jogo_restante(j) >  CONF.tempos.aviso }
+            await :seq.quadro -> filter \{ jogo_restante(j) <= CONF.tempos.aviso }
             som(:aviso)
         }
     }
     spawn {
         par :any {
-            await :quadro until descanso_resta(j, 0) < 0
+            await :quadro -> filter \{ descanso_resta(j, 0) < 0 }
         } with {
             await :descanso.esgotado
         }
@@ -515,7 +515,7 @@ task Apresentacao () {
     }
 
     ;; CTRL-S ends it at any moment
-    watching :comando until (it.key == "S") {
+    watching :comando -> filter \{ it.key == :S } {
         spawn tela.Recorde(recorde, \{ jogo.jogo_total(j) < recorde })
         await Jogo(j, regioes)
     }
@@ -529,7 +529,7 @@ task Apresentacao () {
     ;; and saves it again, later
     loop {
         termina(j)
-        await :comando until (it.key == "S")
+        await :comando -> filter \{ it.key == :S }
     }
 }
 
@@ -545,7 +545,7 @@ task Esquenta () {
     var resta = \{ CONF.tempos.esquenta }
 
     ;; CTRL-S ends it at any moment
-    watching :comando until (it.key == "S") {
+    watching :comando -> filter \{ it.key == :S } {
         par :any {
             await PreJogo()
         } with {
@@ -564,7 +564,7 @@ task Esquenta () {
         pin leitor = spawn (if G.radar != nil => Leitor.Radar => Leitor.Teclado)(ultimo)
         spawn tela.Ultimos(golpes)
         spawn {
-            await :quadro until resta() <= CONF.tempos.aviso
+            await :quadro -> filter \{ resta() <= CONF.tempos.aviso }
             som(:aviso)
         }
 
@@ -572,8 +572,9 @@ task Esquenta () {
             vector.insert(golpes, [t=g.t, jog=g.jog, kmh=g.kmh])
             som_golpe(g.kmh)
         }
-        watching :quadro until resta() <= 0 {
-            golpe_e(await :golpe until it.kmh >= CONF.radar.saque)    ;; the serve
+        watching :quadro -> filter \{ resta() <= 0 } {
+            val g = await :golpe -> filter \{ it.kmh >= CONF.radar.saque }    ;; the serve
+            golpe_e(g)
             loop h on :golpe {
                 golpe_e(h)
             }
@@ -594,10 +595,10 @@ task Esquenta () {
 ;; serve (`:auto.saque`, which `Saque` takes if it comes after a fall).
 task Automatico () {
     loop {
-        watching :comando until (it.key == "A") {          ;; off
+        watching :comando -> filter \{ it.key == :A } {          ;; off
             await tela.Luz(false)
         }
-        watching :comando until (it.key == "A") {          ;; on
+        watching :comando -> filter \{ it.key == :A } {          ;; on
             spawn tela.Luz(true)
             val silencio = CONF.radar.silencio * 1ms
             val resaque  = CONF.radar.resaque  * 1ms
@@ -632,7 +633,7 @@ task Automatico () {
 
 ;; The radar: the port of the configuration, or the last one of the system.
 do {
-    val porta = os.getenv("FRESCOGO_SERIAL") || (if CONF.radar.serial == "" => serial.last() => CONF.radar.serial)
+    val porta = os.getenv("FRESCOGO_SERIAL") || (if CONF.radar.serial ?? ("") => serial.last() => CONF.radar.serial)
     if porta != nil {
         set G.radar = serial.open(porta)
     }
@@ -662,21 +663,21 @@ spawn {
         spawn Teclas([])        ;; the commands of the referee
         var modo = :apresentacao
         loop {
-            val _, e = watching :comando until X.in(it.key, ["R", "E"]) {
+            val _, e = watching :comando -> filter \{ is.in(it.key, [:R, :E]) } {
                 match modo {
                     :apresentacao => await Apresentacao()
                     :esquenta     => await Esquenta()
                 }
             }
-            set modo = if e.key == "E" => :esquenta => :apresentacao
+            set modo = if e.key == :E => :esquenta => :apresentacao
         }
     }
 }
 
 ;; The commands that are valid at any moment.
 spawn {
-    loop e on :comando until X.in(it.key, ["I", "Q"]) {
-        if e.key == "Q" {
+    loop e on :comando -> filter \{ is.in(it.key, [:I, :Q]) } {
+        if e.key == :Q {
             pico.quit()
         } else {                                        ;; the athletes change sides
             set G.inv = !G.inv

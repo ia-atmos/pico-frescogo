@@ -1,3 +1,4 @@
+import string, vector, iter, os, io, to
 ;; The radar: the packets of the serial line, and the filter that turns
 ;; them into the hits (`radar_be` of the original, with the same behaviour).
 ;;
@@ -66,7 +67,7 @@ func radar () {
     }
     val s = serial.bytes(G.radar, 22)
 
-    val kmh = tonumber(string.sub(s, 8, 11)) || 0      ;; in tenths
+    val kmh = to.number(string.sub(s, 8, 11)) || 0      ;; in tenths
     val dir = if kmh == 0 => -1 => ((string.byte(s, 7) >> 1) & 0x01)
 
     val agora = string.format("[%04d]", G.now // 100)
