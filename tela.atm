@@ -87,8 +87,8 @@ pin P = [
 loop k, l in P {
     val old = pico.set.layer(l)
     pico.set.effect [color=ifs {
-        is.in(k, ["tempo", "total"]) => PRETO
-        k ?? ("grade") => ['!', r=0, g=0, b=0, a=0]       ;; over all, transparent
+        is.in(k, [:tempo, :total]) => PRETO
+        k == :grade => ['!', r=0, g=0, b=0, a=0]          ;; over all, transparent
         else => BRANCO
     }]
     fonte("data/LiberationSans-Bold.ttf")
