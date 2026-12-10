@@ -136,7 +136,7 @@ func letra (e) {
     ifs {
         e.ctrl => nil
         (#k == 1) && (k@0 >= 'A') && (k@0 <= 'Z') => if e.shift != e.caps => k => string.lower(k)
-        (e.key == :"-") && e.shift => "_"
+        (e.key == :Minus) && e.shift => "_"
         else => nil
     }
 }
@@ -188,7 +188,7 @@ task Nome (idx) {
         val e = await :key.dn
         val c = letra(e)
         ifs {
-            (e.key == :Return) || (e.key == :"Keypad Enter") => break
+            (e.key == :Return) || (e.key == :Keypad.Enter) => break
             (e.key == :Backspace) && (!e.ctrl) => {
                 val nome = NOMES@idx
                 set NOMES@idx = if #nome <= 1 => "" => to.bytes(nome@(0, #nome-1))
@@ -231,16 +231,16 @@ task Teclas (livres) {
 ;; (CTRL-UP).
 task PreJogo () {
     solo :key {
-        spawn Teclas([:"0", :"1", :"2", :I, :A])
+        spawn Teclas([:0, :1, :2, :I, :A])
         spawn tela.Aviso("PRÉ-JOGO")
         pin ausente = if G.radar == nil => spawn tela.SemRadar() => nil
         loop {
-            val e = await :comando -> filter \{ is.in(it.key, [:Up, :"0", :"1", :"2"]) }
+            val e = await :comando -> filter \{ is.in(it.key, [:Up, :0, :1, :2]) }
             until e.key == :Up
             match e.key {
-                :"1" => await Nome(0)
-                :"2" => await Nome(1)
-                :"0" => await Nome(2)
+                :1 => await Nome(0)
+                :2 => await Nome(1)
+                :0 => await Nome(2)
             }
         }
     }
@@ -491,8 +491,8 @@ task Apresentacao () {
 
     ;; the falls that the referee adds (CTRL-=) or removes (CTRL--)
     spawn {
-        loop e on :comando -> filter \{ is.in(it.key, [:"-", :"="]) } {
-            set j.manual = j.manual + (if e.key == :"=" => 1 => -1)
+        loop e on :comando -> filter \{ is.in(it.key, [:Minus, :Equals]) } {
+            set j.manual = j.manual + (if e.key == :Equals => 1 => -1)
         }
     }
 

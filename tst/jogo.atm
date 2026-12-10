@@ -24,7 +24,7 @@ val CAMPOS = [
     lado_radar = [:radar, :lado],
 ]
 func conf (key, v) {
-    val c = CAMPOS@(to.tag(key, true))
+    val c = CAMPOS@(to.tag(key, :name))
     if c == nil {
         throw "conf : invalid key : " ++ key
     }
