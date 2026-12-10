@@ -188,7 +188,7 @@ task Nome (idx) {
         val e = await :key.dn
         val c = letra(e)
         ifs {
-            (e.key == :Return) || (e.key == :Keypad.Enter) => break
+            e.key ?? :Return => break      ;; and :Return.Keypad
             (e.key == :Backspace) && (!e.ctrl) => {
                 val nome = NOMES@idx
                 set NOMES@idx = if #nome <= 1 => "" => to.bytes(nome@(0, #nome-1))
