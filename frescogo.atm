@@ -128,15 +128,16 @@ func som_golpe (kmh) {
 ;; KEYS
 ;; ----------------------------------------------------------------------------
 
-;; CTRL with one of the given keys (the names of SDL).
+;; A key is `e.key || e.char`: a tag (`:Arrow.Up`, `:Backspace`), or a lowercase
+;; byte (`'s'`, `'0'`, `'-'`).
 
 ;; The character of a key in a name: a letter, or `_`.
 func letra (e) {
-    val k = to.string(e.key, true)      ;; the name of the key, as `A` or `Up`
+    val c = e.char                      ;; lowercase, or nil
     ifs {
-        e.ctrl => nil
-        (#k == 1) && (k@0 >= 'A') && (k@0 <= 'Z') => if e.shift != e.caps => k => string.lower(k)
-        (e.key == :Minus) && e.shift => "_"
+        e.ctrl || (c == nil) => nil
+        (c >= 'a') && (c <= 'z') => to.bytes([if e.shift != e.caps => (c - 'a' + 'A') => c])
+        (c == '-') && e.shift => "_"
         else => nil
     }
 }
@@ -188,7 +189,7 @@ task Nome (idx) {
         val e = await :key.dn
         val c = letra(e)
         ifs {
-            e.key ?? :Return => break      ;; and :Return.Keypad
+            e.key == :Enter => break
             (e.key == :Backspace) && (!e.ctrl) => {
                 val nome = NOMES@idx
                 set NOMES@idx = if #nome <= 1 => "" => to.bytes(nome@(0, #nome-1))
@@ -205,17 +206,18 @@ task Nome (idx) {
 ;; `tempos.segurar` seconds, and only once while it is held. Each command is
 ;; emitted to every task as `:comando [key=]`.
 task Teclas (livres) {
-    val setas = [:Up, :Down, :Left, :Right]
+    val setas = [:Arrow.Up, :Arrow.Down, :Arrow.Left, :Arrow.Right]
     loop e on :key.dn -> filter \{ it.ctrl && (it.key !? :Ctrl) } {     ;; CTRL itself is no command
-        if is.in(e.key, setas) || is.in(e.key, livres) {
-            emit @:global :comando [key=e.key]
+        val k = e.key || e.char                     ;; a tag, or a lowercase byte
+        if is.in(k, setas) || is.in(k, livres) {
+            emit @:global :comando [key=k]
         } else {
             val segurar = CONF.tempos.segurar * 1s
             val ok = watching :key.up {         ;; a key released cancels it
                 await segurar
             }
             if ok {
-                emit @:global :comando [key=e.key]
+                emit @:global :comando [key=k]
                 await :key.up
             }
         }
@@ -231,16 +233,16 @@ task Teclas (livres) {
 ;; (CTRL-UP).
 task PreJogo () {
     solo :key {
-        spawn Teclas([:0, :1, :2, :I, :A])
+        spawn Teclas(['0', '1', '2', 'i', 'a'])
         spawn tela.Aviso("PRÉ-JOGO")
         pin ausente = if G.radar == nil => spawn tela.SemRadar() => nil
         loop {
-            val e = await :comando -> filter \{ is.in(it.key, [:Up, :0, :1, :2]) }
-            until e.key == :Up
+            val e = await :comando -> filter \{ is.in(it.key, [:Arrow.Up, '0', '1', '2']) }
+            until e.key == :Arrow.Up
             match e.key {
-                :1 => await Nome(0)
-                :2 => await Nome(1)
-                :0 => await Nome(2)
+                '1' => await Nome(0)
+                '2' => await Nome(1)
+                '0' => await Nome(2)
             }
         }
     }
@@ -255,8 +257,8 @@ task Saque (j, queda) {
     val ok, saque = watching :quadro -> filter \{ jogo_restante(j) <= 0 } {
         par :any {
             loop {
-                val e = await :comando -> filter \{ is.in(it.key, [:Up, :Backspace]) }
-                until e.key == :Up
+                val e = await :comando -> filter \{ is.in(it.key, [:Arrow.Up, :Backspace]) }
+                until e.key == :Arrow.Up
                 desfaz(j)                ;; CTRL-BACKSPACE
             }
             :tecla
@@ -317,8 +319,8 @@ task Leitor.Radar (_) {
 ;; arrow of a hit is on the screen at once.
 task Leitor.Teclado (ultimo) {
     pin setas = tasks()
-    loop e on :key.dn -> filter \{ (!it.ctrl) && is.in(it.key, [:Left, :Right]) } {
-        spawn @setas tela.Seta(e.key == :Left)
+    loop e on :key.dn -> filter \{ (!it.ctrl) && is.in(it.key, [:Arrow.Left, :Arrow.Right]) } {
+        spawn @setas tela.Seta(e.key == :Arrow.Left)
         emit @:global :leitura
         if ultimo.t != nil {
             val dt  = G.now - ultimo.t
@@ -326,7 +328,7 @@ task Leitor.Teclado (ultimo) {
             emit @:parent :golpe [t=ultimo.t, jog=ultimo.jog, kmh=kmh]
         }
         set ultimo.t   = G.now
-        set ultimo.jog = if e.key == :Left => G.zer => G.one
+        set ultimo.jog = if e.key == :Arrow.Left => G.zer => G.one
     }
 }
 
@@ -356,7 +358,7 @@ task Sequencia (j, tecla) {
 
     val fim = par :any {
         ;; the referee marks the fall
-        await :comando -> filter \{ it.key == :Down }
+        await :comando -> filter \{ it.key == :Arrow.Down }
         :queda
     } with {
         await :quadro -> filter \{ jogo_restante(j) <= 0 }
@@ -371,9 +373,9 @@ task Sequencia (j, tecla) {
             :desfeita
         } with {
             if tecla {
-                await :key.up -> filter \{ it.key == :Up }
+                await :key.up -> filter \{ it.key == :Arrow.Up }
             }
-            await :comando -> filter \{ it.key == :Up }
+            await :comando -> filter \{ it.key == :Arrow.Up }
             :arbitro
         } with {
             await :golpe -> filter \{ it.kmh >= CONF.radar.saque }
@@ -491,8 +493,8 @@ task Apresentacao () {
 
     ;; the falls that the referee adds (CTRL-=) or removes (CTRL--)
     spawn {
-        loop e on :comando -> filter \{ is.in(it.key, [:Minus, :Equals]) } {
-            set j.manual = j.manual + (if e.key == :Equals => 1 => -1)
+        loop e on :comando -> filter \{ is.in(it.key, ['-', '=']) } {
+            set j.manual = j.manual + (if e.key == '=' => 1 => -1)
         }
     }
 
@@ -519,7 +521,7 @@ task Apresentacao () {
     }
 
     ;; CTRL-S ends it at any moment
-    watching :comando -> filter \{ it.key == :S } {
+    watching :comando -> filter \{ it.key == 's' } {
         spawn tela.Recorde(recorde, \{ jogo.jogo_total(j) < recorde })
         await Jogo(j, regioes)
     }
@@ -533,7 +535,7 @@ task Apresentacao () {
     ;; and saves it again, later
     loop {
         termina(j)
-        await :comando -> filter \{ it.key == :S }
+        await :comando -> filter \{ it.key == 's' }
     }
 }
 
@@ -549,7 +551,7 @@ task Esquenta () {
     var resta = \{ CONF.tempos.esquenta }
 
     ;; CTRL-S ends it at any moment
-    watching :comando -> filter \{ it.key == :S } {
+    watching :comando -> filter \{ it.key == 's' } {
         par :any {
             await PreJogo()
         } with {
@@ -599,10 +601,10 @@ task Esquenta () {
 ;; serve (`:auto.saque`, which `Saque` takes if it comes after a fall).
 task Automatico () {
     loop {
-        watching :comando -> filter \{ it.key == :A } {          ;; off
+        watching :comando -> filter \{ it.key == 'a' } {          ;; off
             await tela.Luz(false)
         }
-        watching :comando -> filter \{ it.key == :A } {          ;; on
+        watching :comando -> filter \{ it.key == 'a' } {          ;; on
             spawn tela.Luz(true)
             val silencio = CONF.radar.silencio * 1ms
             val resaque  = CONF.radar.resaque  * 1ms
@@ -667,21 +669,21 @@ spawn {
         spawn Teclas([])        ;; the commands of the referee
         var modo = :apresentacao
         loop {
-            val _, e = watching :comando -> filter \{ is.in(it.key, [:R, :E]) } {
+            val _, e = watching :comando -> filter \{ is.in(it.key, ['r', 'e']) } {
                 match modo {
                     :apresentacao => await Apresentacao()
                     :esquenta     => await Esquenta()
                 }
             }
-            set modo = if e.key == :E => :esquenta => :apresentacao
+            set modo = if e.key == 'e' => :esquenta => :apresentacao
         }
     }
 }
 
 ;; The commands that are valid at any moment.
 spawn {
-    loop e on :comando -> filter \{ is.in(it.key, [:I, :Q]) } {
-        if e.key == :Q {
+    loop e on :comando -> filter \{ is.in(it.key, ['i', 'q']) } {
+        if e.key == 'q' {
             pico.quit()
         } else {                                        ;; the athletes change sides
             set G.inv = !G.inv
