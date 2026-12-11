@@ -96,7 +96,7 @@ loop k, l in P {
 }
 
 ;; The contexts of the panels: a region draws in its panel with
-;; `in <:tela> C.<panel>, do {...}`.
+;; `context <:tela> C.<panel> {...}`.
 pin C = []
 loop k, l in P {
     set C@k = pico.ctx.layer(l)
@@ -127,7 +127,7 @@ func desenha () {
 
 ;; The lines between the white panels, over all of them.
 task Grade () {
-    in <:tela> C.grade, do {
+    context <:tela> C.grade {
         loop on :tela {
             traco_h(COL@0, COL@1, LIN@1, 2, PRETO)    ;; over the names
             traco_h(COL@2, COL@3, LIN@1, 2, PRETO)
@@ -141,7 +141,7 @@ task Grade () {
 
 ;; A logo.
 task Logo (ctx, img) {
-    in <:tela> ctx, do {
+    context <:tela> ctx {
         loop on :tela {
             poe(img, 0.5, 0.5, 0.7)
         }
@@ -158,7 +158,7 @@ task Rotulo (nomes, idx, digita) {
     val cor  = if digita => VERMELHO => AZUL
     val fim  = if digita => "_" => ""
     loop on :tela {
-        in <:tela> (if idx == G.zer => C.nome1 => C.nome2), do {
+        context <:tela> (if idx == G.zer => C.nome1 => C.nome2) {
             texto(nomes@idx ++ fim, 0.5, 0.5, 0.65, cor, :C)
         }
     }
@@ -168,7 +168,7 @@ task Arbitro (nomes, digita) {
     set pub = 2
     val cor  = if digita => VERMELHO => CINZA
     val fim  = if digita => "_" => ""
-    in <:tela> C.total, do {
+    context <:tela> C.total {
         loop on :tela {
             val nome = nomes@2 ++ fim
             texto(nome, 0.5, 0.03, 0.055, cor, :N)
@@ -209,7 +209,7 @@ task Digita (nomes, idx) {
 
 ;; The version of the program, at the top left of the total.
 task Versao () {
-    in <:tela> C.total, do {
+    context <:tela> C.total {
         loop on :tela {
             texto("v" ++ VERSAO, 0.03, 0.02, 0.04, CINZA, :NW)
         }
@@ -218,7 +218,7 @@ task Versao () {
 
 ;; The radar at its side of the middle, in green, if there is one.
 task Centro () {
-    in <:tela> C.meio, do {
+    context <:tela> C.meio {
         loop on :tela {
             if G.radar != nil {
                 poe(IMG.radar.sim, (if CONF.radar.lado == 0 => 0.03 => 0.97), 0.5, 0.25)
@@ -233,7 +233,7 @@ task Centro () {
 
 ;; The time that is left (`resta()`, in seconds); red at the end (`fim`).
 task Relogio (resta, fim) {
-    in <:tela> C.tempo, do {
+    context <:tela> C.tempo {
         loop on :tela {
             if fim {
                 caixa(0, 0, 1, 1, VERMELHO)
@@ -246,7 +246,7 @@ task Relogio (resta, fim) {
 
 ;; The record (`valor`): in red while `abaixo()`.
 task Recorde (valor, abaixo) {
-    in <:tela> C.total, do {
+    context <:tela> C.total {
         loop on :tela {
             val cor = if abaixo() => ['!', r=200, g=100, b=100] => CINZA
             texto(valor, 0.5, 0.29, 0.093, cor, :C)
@@ -259,7 +259,7 @@ task Recorde (valor, abaixo) {
 ;; dark when it is off.
 task Luz (ligado) {
     val cor = if ligado => ['!', r=0, g=150, b=0] => cinza(60)
-    in <:tela> C.total, do {
+    context <:tela> C.total {
         loop on :tela {
             disco(0.83, 0.067, 0.053, cor)
         }
@@ -290,7 +290,7 @@ func tela_seta (esq) {
 ;; The last hit of each athlete, of the hits `golpes`: its speed for
 ;; `tela.velocidade`, and an arrow for `tela.seta`.
 task Ultimos (golpes) {
-    in <:tela> C.meio, do {
+    context <:tela> C.meio {
         loop on :tela {
             var de = nil
             loop i in (1, 3) {
@@ -315,7 +315,7 @@ task Ultimos (golpes) {
 task Seta (esq) {
     val seta = CONF.tela.seta * 1ms
     watching seta {
-        in <:tela> C.meio, do {
+        context <:tela> C.meio {
             loop on :tela {
                 tela_seta(esq)
             }
@@ -331,7 +331,7 @@ task Seta (esq) {
 ;; it ran out.
 task Descanso (resta, fim) {
     val claro = if fim => BRANCO => CINZA
-    in <:tela> C.tempo, do {
+    context <:tela> C.tempo {
         loop on :tela {
             val s   = resta()
             val cor = if s < 0 => VERMELHO => claro
@@ -346,7 +346,7 @@ task Descanso (resta, fim) {
 
 ;; The falls, in the middle.
 task Quedas (j) {
-    in <:tela> C.meio, do {
+    context <:tela> C.meio {
         loop on :tela {
             disco(0.5, 0.5, 0.75, VERMELHO, PRETO)
             texto(jogo.jogo_quedas(j), 0.5, 0.5, 0.5, BRANCO, :C)
@@ -391,17 +391,17 @@ func tela_atleta (j, esq, jog) {
 
 ;; The two athletes, and the total of the presentation.
 task Pontos (j) {
-    in <:tela> C.atleta1, spawn {
+    context <:tela> C.atleta1, spawn {
         loop on :tela {
             tela_atleta(j, true, G.zer)
         }
     }
-    in <:tela> C.atleta2, spawn {
+    context <:tela> C.atleta2, spawn {
         loop on :tela {
             tela_atleta(j, false, G.one)
         }
     }
-    in <:tela> C.total, do {
+    context <:tela> C.total {
         loop on :tela {
             ;; how it is made: the points of each athlete, with the balance
             val ps = jogo.jogo_equ(jogo.jogo_atletas(j))
@@ -418,7 +418,7 @@ task Pontos (j) {
 ;; A text in the middle, for the referee more than for the public: gray, and
 ;; half seen.
 task Aviso (txt) {
-    in <:tela> C.meio, do {
+    context <:tela> C.meio {
         loop on :tela {
             texto(txt, 0.5, 0.5, 0.24, ['!', r=100, g=100, b=100, a=150], :C)
         }
@@ -427,7 +427,7 @@ task Aviso (txt) {
 
 ;; No radar: a red radar that blinks at both sides, half of each second.
 task SemRadar () {
-    in <:tela> C.meio, do {
+    context <:tela> C.meio {
         loop {
             watching 500ms {
                 loop on :tela {
