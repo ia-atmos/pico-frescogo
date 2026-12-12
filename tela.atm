@@ -46,16 +46,12 @@ val poe      = d.poe
 
 ;; The whole screen; or a window of three quarters of the screen, with
 ;; `tela.cheia = false` (or `FRESCOGO_JANELA=1`).
-pico.open [title="FrescoGO! " ++ VERSAO]
 val cheia = CONF.tela.cheia && (os.getenv("FRESCOGO_JANELA") == nil)
-do {
-    val s = pico.get.app().screen
-    if cheia {
-        pico.set.dim ['!', w=s.w, h=s.h]
-    } else {
-        pico.set.dim ['!', w=s.w*3//4, h=s.h*3//4]
-    }
-}
+val parte = if cheia => 1 => 0.75               ;; of the screen
+pico.open [
+    title = "FrescoGO! " ++ VERSAO,
+    dim   = ['%', w=parte, h=parte],
+]
 pico.set.app [fullscreen=cheia]
 
 pico.set.expert(true, 60)
