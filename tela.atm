@@ -402,7 +402,7 @@ task Pontos (j) {
             ;; how it is made: the points of each athlete, with the balance
             val ps = jogo.jogo_equ(jogo.jogo_atletas(j))
             texto(ps@0 + ps@1, 0.5, 0.63, 0.37, BRANCO, :C)
-            texto(string.format("(%d + %d)", ps@0, ps@1), 0.5, 0.89, 0.04, CINZA, :C)
+            texto(to.stringf("(%d + %d)", ps@0, ps@1), 0.5, 0.89, 0.04, CINZA, :C)
         }
     }
 }

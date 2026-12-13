@@ -246,8 +246,8 @@ func jogo_relatorio (j, nomes, ts) {
     val tempo = jogo_tempo(j)
     val manual = ifs {
         j.manual == 0 => ""
-        j.manual  > 0 => string.format(" (%d+%d)", j.quedas, j.manual)
-        else          => string.format(" (%d%d)",  j.quedas, j.manual)
+        j.manual  > 0 => to.stringf(" (%d+%d)", j.quedas, j.manual)
+        else          => to.stringf(" (%d%d)",  j.quedas, j.manual)
     }
 
     var atletas = ""
@@ -267,7 +267,7 @@ func jogo_relatorio (j, nomes, ts) {
               "\n" ++
               ns("Descanso:",      15) ++ to.string(j.descanso // 1000) ++ "\n" ++
               ns("Quedas:",        15) ++ to.string(jogo_quedas(j)) ++ manual ++ "\n" ++
-              ns("Tempo:",         15) ++ string.format("%ds + %ds das quedas\n", tempo.passado, jogo_desconto(j)) ++
+              ns("Tempo:",         15) ++ to.stringf("%ds + %ds das quedas\n", tempo.passado, jogo_desconto(j)) ++
               "\n" ++
               atletas ++
               "\n" ++
@@ -295,9 +295,9 @@ func jogo_relatorio (j, nomes, ts) {
 
 ;; The line of a presentation in `resultados.csv`.
 func jogo_csv (j, nomes, ts) {
-    var out = ts ++ string.format(" ; %d ; %d ; %d ; ", jogo_total(j), jogo_quedas(j), j.descanso // 1000)
+    var out = ts ++ to.stringf(" ; %d ; %d ; %d ; ", jogo_total(j), jogo_quedas(j), j.descanso // 1000)
     loop i,a in jogo_atletas(j) {
-        set out = out ++ nomes@i ++ string.format(" ; %d ; %d ; %s ; ", a.pontos, a.golpes, f100(a.media))
+        set out = out ++ nomes@i ++ to.stringf(" ; %d ; %d ; %s ; ", a.pontos, a.golpes, f100(a.media))
     }
     out ++ "\n"
 }

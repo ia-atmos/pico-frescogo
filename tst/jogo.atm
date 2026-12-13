@@ -44,14 +44,14 @@ func estado (e, seq) {
 
 func atleta (i) {
     val a = jogo.jogo_atleta(j, i)
-    string.format("%d,%d,%d,%d,%d/%d", a.pontos, a.golpes, a.media, a.min, a.max, jogo.conf_ataques(i))
+    to.stringf("%d,%d,%d,%d,%d/%d", a.pontos, a.golpes, a.media, a.min, a.max, jogo.conf_ataques(i))
 }
 
 func print_calc () {
     val ps = jogo.jogo_equ(jogo.jogo_atletas(j))
     val t  = jogo.jogo_tempo(j)
     val mostra = if corre => (t.restante - jogo.jogo_corrido(j)) => t.restante
-    io.write(string.format("calc tempo=%d,%d,%d total=%d equ=%d,%d desconto=%d jog0=%s jog1=%s\n",
+    io.write(to.stringf("calc tempo=%d,%d,%d total=%d equ=%d,%d desconto=%d jog0=%s jog1=%s\n",
         t.passado, t.restante, mostra, ps@0 + ps@1, ps@0, ps@1, jogo.jogo_desconto(j), atleta(0), atleta(1)))
 }
 
