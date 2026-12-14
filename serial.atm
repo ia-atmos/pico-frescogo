@@ -1,4 +1,5 @@
 import string, vector, to
+val posix = import "../env-posix/posix.atm"
 ;; A serial line, over POSIX: what the scoreboard uses of the serial library
 ;; of Processing (`Serial.list`, `new Serial`, `read`, `readBytes`, `clear`).
 ;;
@@ -13,7 +14,6 @@ import string, vector, to
 #include <errno.h>
 #include <fcntl.h>
 #include <unistd.h>
-#include <dirent.h>
 #include <termios.h>
 #include <sys/stat.h>
 
@@ -57,67 +57,57 @@ static int fresco_serial_byte (int fd) {
     }
 }
 
-// The ports as the library of Processing lists them on Linux: the devices
-// of these families that open as a terminal, in the order of their names
-// (the numbers as numbers). Writes the last one, or returns 0.
-static int fresco_serial_num (const char* s) {
-    while (*s && (*s < '0' || *s > '9')) s++;
-    return atoi(s);
-}
-static int fresco_serial_cmp (const char* a, const char* b) {
-    size_t na = strcspn(a, "0123456789");
-    size_t nb = strcspn(b, "0123456789");
-    if (na != nb || strncmp(a, b, na) != 0) {
-        return strcmp(a, b);
-    }
-    return fresco_serial_num(a) - fresco_serial_num(b);
-}
-static int fresco_serial_last (char* out, size_t max) {
-    static const char* fams[] = { "ttyS", "ttyUSB", "ttyACM", "ttyAMA", "rfcomm", "ttyO" };
-    DIR* d = opendir("/dev");
-    if (d == NULL) {
+// Whether `path` opens as a terminal (a serial port, not only a name).
+static int fresco_serial_tty (const char* path) {
+    int fd = open(path, O_RDWR | O_NOCTTY | O_NONBLOCK);
+    if (fd < 0) {
         return 0;
     }
-    char best[256] = "";
-    struct dirent* e;
-    while ((e = readdir(d)) != NULL) {
-        int ok = 0;
-        for (size_t i=0; i<sizeof(fams)/sizeof(fams[0]); i++) {
-            size_t n = strlen(fams[i]);
-            if (strncmp(e->d_name, fams[i], n) == 0 && e->d_name[n] >= '0' && e->d_name[n] <= '9') {
-                ok = 1;
-            }
-        }
-        if (!ok) {
-            continue;
-        }
-        char path[300];
-        snprintf(path, sizeof(path), "/dev/%s", e->d_name);
-        int fd = open(path, O_RDWR | O_NOCTTY | O_NONBLOCK);
-        if (fd < 0) {
-            continue;
-        }
-        struct termios t;
-        int tty = (tcgetattr(fd, &t) == 0);
-        close(fd);
-        if (tty && (best[0] == '\0' || fresco_serial_cmp(path, best) > 0)) {
-            snprintf(best, sizeof(best), "%s", path);
-        }
-    }
-    closedir(d);
-    if (best[0] == '\0') {
-        return 0;
-    }
-    snprintf(out, max, "%s", best);
-    return 1;
+    struct termios t;
+    int tty = (tcgetattr(fd, &t) == 0);
+    close(fd);
+    return tty;
 }
 ```
 
 pin serial = []
 
-;; The last port of the list, or nil if there is none.
+;; The families of ports, as the library of Processing lists them on Linux,
+;; in the order of their names.
+val FAMILIAS = ["rfcomm", "ttyACM", "ttyAMA", "ttyO", "ttyS", "ttyUSB"]
+
+;; A name of `/dev` as a port: [ordem=, num=], the position of its family
+;; and its number, or nil if it is no port (a family and digits).
+func porta (nome) {
+    loop i, f in FAMILIAS {
+        if (#nome > #f) && (to.bytes(nome@(0, #f)) ?? f) {
+            val num = to.number(to.bytes(nome@(#f, #nome)))
+            if num != nil {
+                return [ordem=i, num=num]
+            }
+        }
+    }
+    nil
+}
+
+;; The last port of the list: the devices of the families that open as a
+;; terminal, in the order of their names (the numbers as numbers); or nil.
 func serial.last () {
-    `:bytes ({ static char p[300]; fresco_serial_last(p, sizeof(p)) ? p : NULL; })`
+    val nomes = posix.fs.dir("/dev")
+    var ultima = nil            ;; [ordem=, num=, path=]
+    loop _, nome in (nomes || []) {
+        val p = porta(nome)
+        if p != nil {
+            set p.path = "/dev/" ++ nome
+            val depois = (ultima == nil) || (p.ordem > ultima.ordem) ||
+                         ((p.ordem == ultima.ordem) && (p.num > ultima.num))
+            val path = p.path
+            if depois && `:boolean fresco_serial_tty($path:text)` {
+                set ultima = p
+            }
+        }
+    }
+    ultima && ultima.path
 }
 
 ;; Opens the line, and evaluates to it (a number), or to nil.

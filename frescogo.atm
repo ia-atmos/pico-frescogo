@@ -1,4 +1,5 @@
 import string, vector, os, io, is, to
+val posix = import "../env-posix/posix.atm"
 ;; FrescoGO! in Atmos, over pico.
 ;;
 ;; The scoreboard of `placar/placar.pde` (v4.1.0), written for Atmos: the flow
@@ -33,10 +34,6 @@ val esquenta_resta = jogo.esquenta_resta
 val descanso_resta = jogo.descanso_resta
 val descanso_espera = jogo.descanso_espera
 val jogo_corrido   = jogo.jogo_corrido
-
-```:prelude.c
-#include <sys/stat.h>
-```
 
 val TRACE = os.getenv("FRESCOGO_TRACE") != nil
 val REL   = os.getenv("FRESCOGO_REL") || "relatorios"
@@ -456,7 +453,7 @@ func termina (j) {
     pico.output.draw.layers()       ;; the panels, on the window
 
     val ts = os.getenv("FRESCOGO_TS") || os.date("%Y_%m_%d_%H_%M_%S")     ;; as the original, from `year()`...
-    `mkdir($REL:text, 0777);`
+    posix.fs.mkdir(REL)             ;; nil if it exists
     val nome = REL ++ "/frescogo-" ++ ts ++ "-" ++ NOMES@0 ++ "-" ++ NOMES@1
 
     pico.output.screenshot(pico.layer.window, nome ++ "-placar.png")
