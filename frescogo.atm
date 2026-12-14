@@ -36,15 +36,6 @@ val jogo_corrido   = jogo.jogo_corrido
 
 ```:prelude.c
 #include <sys/stat.h>
-#include <time.h>
-
-// The date as the original builds it from `year()`, ..., `second()`.
-static const char* fresco_ts (void) {
-    static char buf[32];
-    time_t t = time(NULL);
-    strftime(buf, sizeof(buf), "%Y_%m_%d_%H_%M_%S", localtime(&t));
-    return buf;
-}
 ```
 
 val TRACE = os.getenv("FRESCOGO_TRACE") != nil
@@ -464,7 +455,7 @@ func termina (j) {
     tela.desenha()
     pico.output.draw.layers()       ;; the panels, on the window
 
-    val ts = os.getenv("FRESCOGO_TS") || `:bytes fresco_ts()`
+    val ts = os.getenv("FRESCOGO_TS") || os.date("%Y_%m_%d_%H_%M_%S")     ;; as the original, from `year()`...
     `mkdir($REL:text, 0777);`
     val nome = REL ++ "/frescogo-" ++ ts ++ "-" ++ NOMES@0 ++ "-" ++ NOMES@1
 
