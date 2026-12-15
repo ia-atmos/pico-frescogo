@@ -346,7 +346,7 @@ task Sequencia (j, tecla) {
 
     val fim = par :any {
         ;; the referee marks the fall
-        await :comando -> filter \{ it.key == :Arrow.Down }
+        await :comando &[key=:Arrow.Down]
         :queda
     } with {
         await :quadro -> filter \{ jogo_restante(j) <= 0 }
@@ -357,13 +357,13 @@ task Sequencia (j, tecla) {
         ;; spite of the radar (CTRL-UP again, once the key of the serve was
         ;; released: a key held repeats); before it, the referee may undo
         val g = par :any {
-            await :comando -> filter \{ it.key == :Backspace }
+            await :comando &[key=:Backspace]
             :desfeita
         } with {
             if tecla {
-                await :key.up -> filter \{ it.key == :Arrow.Up }
+                await :key.up &[key=:Arrow.Up]
             }
-            await :comando -> filter \{ it.key == :Arrow.Up }
+            await :comando &[key=:Arrow.Up]
             :arbitro
         } with {
             await :golpe -> filter \{ it.kmh >= CONF.radar.saque }
@@ -509,7 +509,7 @@ task Apresentacao () {
     }
 
     ;; CTRL-S ends it at any moment
-    watching :comando -> filter \{ it.key == 's' } {
+    watching :comando &[key='s'] {
         spawn tela.Recorde(recorde, \{ jogo.jogo_total(j) < recorde })
         await Jogo(j, regioes)
     }
@@ -523,7 +523,7 @@ task Apresentacao () {
     ;; and saves it again, later
     loop {
         termina(j)
-        await :comando -> filter \{ it.key == 's' }
+        await :comando &[key='s']
     }
 }
 
@@ -539,7 +539,7 @@ task Esquenta () {
     var resta = \{ CONF.tempos.esquenta }
 
     ;; CTRL-S ends it at any moment
-    watching :comando -> filter \{ it.key == 's' } {
+    watching :comando &[key='s'] {
         par :any {
             await PreJogo()
         } with {
@@ -589,10 +589,10 @@ task Esquenta () {
 ;; serve (`:auto.saque`, which `Saque` takes if it comes after a fall).
 task Automatico () {
     loop {
-        watching :comando -> filter \{ it.key == 'a' } {          ;; off
+        watching :comando &[key='a'] {          ;; off
             await tela.Luz(false)
         }
-        watching :comando -> filter \{ it.key == 'a' } {          ;; on
+        watching :comando &[key='a'] {          ;; on
             spawn tela.Luz(true)
             val silencio = CONF.radar.silencio * 1ms
             val resaque  = CONF.radar.resaque  * 1ms
