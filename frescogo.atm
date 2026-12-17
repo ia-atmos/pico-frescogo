@@ -333,10 +333,9 @@ task Leitor.Teclado () {
 
 ;; A sequence, from the serve on. Evaluates to how it ended: `:queda` (the
 ;; ball fell), `:tempo` (the time is over), or `:desfeita` (the referee
-;; undid the serve). `tecla` if the referee served (CTRL-UP), and not the
-;; automatic mode. While it goes on, each change of the score (`:placar`, and
+;; undid the serve). While it goes on, each change of the score (`:placar`, and
 ;; its start) is also `:seq.placar`, for the warnings of the presentation.
-task Sequencia (j, tecla) {
+task Sequencia (j) {
     val saque = G.now
     spawn {
         loop on :placar {
@@ -362,15 +361,12 @@ task Sequencia (j, tecla) {
     } with {
         ;; THE SERVE: until the first hit, which the radar only takes with
         ;; the speed of a serve, or until the referee starts the clock in
-        ;; spite of the radar (CTRL-UP again, once the key of the serve was
-        ;; released: a key held repeats); before it, the referee may undo
+        ;; spite of the radar (CTRL-UP again: a new press, since a key held
+        ;; does not repeat in pico); before it, the referee may undo
         val g = par :any {
             await :comando &[key=:Backspace]
             :desfeita
         } with {
-            if tecla {
-                await :key.up &[key=:Arrow.Up]
-            }
             await :comando &[key=:Arrow.Up]
             :arbitro
         } with {
@@ -439,9 +435,8 @@ task Sequencia (j, tecla) {
 task Jogo (j, regioes) {
     par :any { await PreJogo() } with { await Parado(j) }
     spawn @regioes tela.Quedas(j)     ;; in the middle, after the pre-game
-    var saque = :tecla
     loop {
-        val fim = await Sequencia(j, saque == :tecla)
+        val fim = await Sequencia(j)
         until fim == :tempo
 
         if fim == :queda {
@@ -456,7 +451,7 @@ task Jogo (j, regioes) {
         }
 
         ;; after a fall, the automatic mode serves by itself
-        set saque = par :any { await Saque(j, fim == :queda) } with { await Parado(j) }
+        val saque = par :any { await Saque(j, fim == :queda) } with { await Parado(j) }
         until saque == nil
     }
 }
