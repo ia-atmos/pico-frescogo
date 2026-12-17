@@ -287,7 +287,7 @@ func golpe (seq, g) {
 pin Leitor = []
 
 ;; The radar: one reading per frame.
-task Leitor.Radar (_) {
+task Leitor.Radar () {
     radar.radar_clear()         ;; nothing of before this reader
     loop on :radar.vez {
         val r = radar.radar()
@@ -304,20 +304,24 @@ task Leitor.Radar (_) {
 ;; The arrows, with no radar: LEFT and RIGHT are the hits of the athlete at
 ;; each side. The speed of a hit is only known at the next one, from the
 ;; distance between the athletes (`manual`): a hit is emitted at the next
-;; one, and the last one stays in `ultimo`, for who spawned the reader. The
-;; arrow of a hit is on the screen at once.
-task Leitor.Teclado (ultimo) {
+;; one, and the hit that waits for the next one is `pub`, for who spawned
+;; the reader (the last one of a sequence). The arrow of a hit is on the
+;; screen at once.
+task Leitor.Teclado () {
     pin setas = tasks()
-    loop e on :key.dn -> filter \{ (!it.ctrl) && is.in(it.key, [:Arrow.Left, :Arrow.Right]) } {
+    val func seta (e) {         ;; an arrow pressed: shown, and its hit
         spawn @setas tela.Seta(e.key == :Arrow.Left)
         emit @:global :leitura
-        if ultimo.t != nil {
-            val dt  = G.now - ultimo.t
-            val kmh = if dt <= 0 => CONF.manual.maxima => min(CONF.manual.maxima, 36 * CONF.manual.distancia // dt)
-            emit @:parent :golpe [t=ultimo.t, jog=ultimo.jog, kmh=kmh]
-        }
-        set ultimo.t   = G.now
-        set ultimo.jog = if e.key == :Arrow.Left => G.zer => G.one
+        [t=G.now, jog=(if e.key == :Arrow.Left => G.zer => G.one)]
+    }
+    val setas_k = \{ (!it.ctrl) && is.in(it.key, [:Arrow.Left, :Arrow.Right]) }
+    set pub = seta(await :key.dn -> filter setas_k)        ;; the first hit
+    loop e on :key.dn -> filter setas_k {
+        val g   = seta(e)
+        val dt  = g.t - pub.t
+        val kmh = if dt <= 0 => CONF.manual.maxima => min(CONF.manual.maxima, 36 * CONF.manual.distancia // dt)
+        emit @:parent :golpe [t=pub.t, jog=pub.jog, kmh=kmh]
+        set pub = g
     }
 }
 
@@ -339,8 +343,7 @@ task Sequencia (j, tecla) {
     som(:saque)
 
     ;; the reader of the hits, while the sequence goes on
-    val ultimo = [t=nil, jog=nil]
-    pin leitor = spawn (if G.radar != nil => Leitor.Radar => Leitor.Teclado)(ultimo)
+    pin leitor = spawn (if G.radar != nil => Leitor.Radar => Leitor.Teclado)()
 
     val fim = par :any {
         ;; the referee marks the fall
@@ -410,8 +413,9 @@ task Sequencia (j, tecla) {
 
     ;; the last hit of the arrows, which has no speed: it ends the time of
     ;; the sequence, and does not count, as the last hit of any sequence
-    if (fim != :desfeita) && (crono.t != nil) && (ultimo.t != nil) {
-        golpe(seq, [t=ultimo.t, jog=ultimo.jog, kmh=0])
+    val p = leitor.pub
+    if (fim != :desfeita) && (crono.t != nil) && (p != nil) {
+        golpe(seq, [t=p.t, jog=p.jog, kmh=0])
     }
     fim
 }
@@ -549,8 +553,7 @@ task Esquenta () {
         set resta = \{ esquenta_resta(inicio) }
         spawn tela.Relogio(resta, false)
         som(:saque)
-        val ultimo = [t=nil, jog=nil]
-        pin leitor = spawn (if G.radar != nil => Leitor.Radar => Leitor.Teclado)(ultimo)
+        pin leitor = spawn (if G.radar != nil => Leitor.Radar => Leitor.Teclado)()
         spawn tela.Ultimos(golpes)
         spawn {
             await :quadro -> filter \{ resta() <= CONF.tempos.aviso }
