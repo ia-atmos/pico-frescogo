@@ -377,7 +377,12 @@ task Sequencia (j, tecla) {
                 descanso_resta(j, descanso_espera(saque, G.now))
             }
             spawn {
-                await :quadro -> filter \{ resta() < 0 }
+                ;; the rest runs out when the serve takes, beyond its 5
+                ;; seconds, what is left of it, and one second more
+                val falta = (CONF.tempos.saque * 1000) +
+                            (((CONF.tempos.descanso + 1) * 1000) - j.descanso)
+                val t = max(0, falta) * 1ms
+                await t
                 emit @:global :descanso.esgotado
             }
             await Tempos(\{ jogo_restante(j) }, resta)
@@ -562,7 +567,8 @@ task Esquenta () {
             pin leitor = spawn (if G.radar != nil => Leitor.Radar => Leitor.Teclado)()
             spawn tela.Ultimos(golpes)
             spawn {
-                await :quadro -> filter \{ resta() <= CONF.tempos.aviso }
+                val aviso = (CONF.tempos.esquenta - CONF.tempos.aviso) * 1s
+                await aviso
                 som(:aviso)
             }
 
@@ -570,7 +576,8 @@ task Esquenta () {
                 vector.insert(golpes, [t=g.t, jog=g.jog, kmh=g.kmh])
                 som_golpe(g.kmh)
             }
-            watching :quadro -> filter \{ resta() <= 0 } {
+            val tempo = CONF.tempos.esquenta * 1s
+            watching tempo {
                 val g = await :golpe -> filter \{ it.kmh >= CONF.radar.saque }    ;; the serve
                 golpe_e(g)
                 loop h on :golpe {
