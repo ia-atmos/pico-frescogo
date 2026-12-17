@@ -148,10 +148,10 @@ func letra (e) {
 ;;      PreJogo         until the serve
 ;;      Leitor          the reader of the hits
 ;;
-;; The events of a frame, in this order, are `:radar.vez` (the radar reads),
-;; and `:quadro` (the conditions over the time are checked). The score is
-;; computed again at the end of each frame, and after each key that changes
-;; it: the conditions see what the last frame left.
+;; A frame is `:radar.vez` (the radar reads) and then the screen. What changes
+;; the score (a hit, a fall, an undo, a serve, CTRL-= and CTRL--) emits
+;; `:placar`, and the conditions over the score await it; the conditions over
+;; the time await the time.
 ;; ----------------------------------------------------------------------------
 
 ;; Discards the last sequence.
@@ -166,6 +166,7 @@ func desfaz (j) {
         set j.quedas = j.quedas - 1
         remove_seq(j)
         som(:desfaz)
+        emit @:global :placar
     }
 }
 
@@ -242,7 +243,7 @@ task PreJogo () {
 ;; CTRL-=, took the time that was left). Meanwhile, the referee may undo the
 ;; last sequence (CTRL-BACKSPACE).
 task Saque (j, queda) {
-    val ok, saque = watching :quadro -> filter \{ jogo_restante(j) <= 0 } {
+    val ok, saque = watching :placar -> filter \{ jogo_restante(j) <= 0 } {
         par :any {
             loop {
                 val e = await :comando -> filter \{ is.in(it.key, [:Arrow.Up, :Backspace]) }
@@ -279,6 +280,7 @@ task Parado (j) {
 func golpe (seq, g) {
     vector.insert(seq, [t=g.t, jog=g.jog, kmh=g.kmh])
     som_golpe(g.kmh)
+    emit @:global :placar
 }
 
 ;; THE READERS of the hits, while a sequence goes on: each one emits to the
@@ -331,17 +333,18 @@ task Leitor.Teclado () {
 ;; A sequence, from the serve on. Evaluates to how it ended: `:queda` (the
 ;; ball fell), `:tempo` (the time is over), or `:desfeita` (the referee
 ;; undid the serve). `tecla` if the referee served (CTRL-UP), and not the
-;; automatic mode. Each frame, while it goes on, is also `:seq.quadro`, for
-;; the warnings of the presentation.
+;; automatic mode. While it goes on, each change of the score (`:placar`, and
+;; its start) is also `:seq.placar`, for the warnings of the presentation.
 task Sequencia (j, tecla) {
     val saque = G.now
     spawn {
-        loop on :quadro {
-            emit @:global :seq.quadro
+        loop on :placar {
+            emit @:global :seq.placar
         }
     }
     val seq   = vector.insert(j.seqs, [])
     val crono = vector.insert(j.cronos, [arbitro=false])
+    emit @:global :seq.placar
     spawn tela.Ultimos(seq)
     som(:saque)
 
@@ -353,7 +356,7 @@ task Sequencia (j, tecla) {
         await :comando &[key=:Arrow.Down]
         :queda
     } with {
-        await :quadro -> filter \{ jogo_restante(j) <= 0 }
+        await :placar -> filter \{ jogo_restante(j) <= 0 }
         :tempo
     } with {
         ;; THE SERVE: until the first hit, which the radar only takes with
@@ -395,6 +398,7 @@ task Sequencia (j, tecla) {
             ;; what the serve took beyond 5 seconds comes out of the rest
             set crono.t = if g == :arbitro => G.now => g.t
             set j.descanso = j.descanso + descanso_espera(saque, crono.t)
+            emit @:global :placar
             if g == :arbitro {
                 som(:arbitro)
                 set crono.arbitro = true
@@ -441,6 +445,7 @@ task Jogo (j, regioes) {
 
         if fim == :queda {
             set j.quedas = j.quedas + 1
+            emit @:global :placar
             if jogo_restante(j) <= 0 {      ;; the fall took the time that was left
                 par :any { await 1s } with { await Parado(j) }
                 break
@@ -493,6 +498,7 @@ task Apresentacao () {
     spawn {
         loop e on :comando -> filter \{ is.in(it.key, ['-', '=']) } {
             set j.manual = j.manual + (if e.key == '=' => 1 => -1)
+            emit @:global :placar
         }
     }
 
@@ -504,14 +510,14 @@ task Apresentacao () {
     ;; the rest that ran out, in a serve or after it
     spawn {
         loop {
-            await :seq.quadro -> filter \{ jogo_restante(j) >  CONF.tempos.aviso }
-            await :seq.quadro -> filter \{ jogo_restante(j) <= CONF.tempos.aviso }
+            await :seq.placar -> filter \{ jogo_restante(j) >  CONF.tempos.aviso }
+            await :seq.placar -> filter \{ jogo_restante(j) <= CONF.tempos.aviso }
             som(:aviso)
         }
     }
     spawn {
         par :any {
-            await :quadro -> filter \{ descanso_resta(j, 0) < 0 }
+            await :placar -> filter \{ descanso_resta(j, 0) < 0 }
         } with {
             await :descanso.esgotado
         }
@@ -706,10 +712,8 @@ spawn {
     }
 }
 
-;; A frame: the radar reads, the conditions over the time are checked, and
-;; then the score and the screen.
+;; A frame: the radar reads, and then the screen.
 loop on :draw {
     emit :radar.vez
-    emit :quadro
     tela.desenha()
 }
