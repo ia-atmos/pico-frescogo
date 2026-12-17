@@ -150,7 +150,7 @@ task Logo (ctx, img) {
 pin ROTULOS = tasks()
 
 task Rotulo (nomes, idx, digita) {
-    set task.idx = idx
+    set pub.idx = idx
     val cor  = if digita => VERMELHO => AZUL
     val fim  = if digita => "_" => ""
     loop on :tela {
@@ -161,7 +161,7 @@ task Rotulo (nomes, idx, digita) {
 }
 
 task Arbitro (nomes, digita) {
-    set task.idx = 2
+    set pub.idx = 2
     val cor  = if digita => VERMELHO => CINZA
     val fim  = if digita => "_" => ""
     context <:tela> C.total {
