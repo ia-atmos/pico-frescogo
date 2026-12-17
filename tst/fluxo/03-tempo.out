@@ -64,8 +64,8 @@
 [020288] snd peteleco.mp3
 >>> [0209] -- 000 <<<
 [021024] snd fall.wav
+[021104] snd 30s.wav
 [021104] snd start.wav
-[021120] snd 30s.wav
 >>> [0215] -> 1070 <<<
 [021552] snd ambulancia.wav
 >>> [0220] <- 680 <<<

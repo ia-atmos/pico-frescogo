@@ -44,8 +44,8 @@
 [017936] snd hit.wav
 >>> [0186] -- 000 <<<
 [021532] snd fall.wav
+[022532] snd 30s.wav
 [022532] snd start.wav
-[022544] snd 30s.wav
 >>> [0238] -> 720 <<<
 [023888] snd laser.wav
 >>> [0245] <- 700 <<<
@@ -87,7 +87,7 @@
 [041872] snd trophaser.wav
 >>> [0424] -> 569 <<<
 [042448] snd peteleco.mp3
-[042464] snd queda2.wav
+[042448] snd queda2.wav
 === frescogo-TESTE-Atleta 1-Atleta 2.txt
 Data:          TESTE
 Versão:        v4.2.0 / radar / 60s
@@ -423,4 +423,3 @@ TESTE ; 3067 ; 3 ; 0 ; Atleta 1 ; 1725 ; 15 ; 74.86 ; Atleta 2 ; 1342 ; 13 ; 71.
 [0424] -> 528
 [0424] -> 569
 >>> [0424] -> 569 <<<
-[0424] -> 610

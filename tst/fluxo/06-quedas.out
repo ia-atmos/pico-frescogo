@@ -47,8 +47,8 @@
 [023440] snd laser.wav
 >>> [0241] -- 000 <<<
 [024192] snd fall.wav
+[024272] snd 30s.wav
 [024272] snd start.wav
-[024288] snd 30s.wav
 >>> [0246] -> 730 <<<
 [024640] snd laser.wav
 >>> [0253] <- 532 <<<
@@ -70,7 +70,7 @@
 [030816] snd hit.wav
 >>> [0315] -- 000 <<<
 [031712] snd fall.wav
-[031824] snd queda2.wav
+[031822] snd queda2.wav
 === frescogo-TESTE-Atleta 1-Atleta 2.txt
 Data:          TESTE
 Versão:        v4.2.0 / radar / 60s
