@@ -537,38 +537,42 @@ task Esquenta () {
     ;; its regions of the screen
     spawn tela.Recorde(recorde, \{ false })
 
-    ;; what the clock shows: the whole time, until the serve
-    var resta = \{ CONF.tempos.esquenta }
-
-    ;; CTRL-S ends it at any moment
-    watching :comando &[key='s'] {
+    ;; CTRL-S ends it at any moment: in the pre-game, with the whole time
+    val ok = watching :comando &[key='s'] {
         par :any {
             await PreJogo()
         } with {
-            await tela.Relogio(resta, false)
+            await tela.Relogio(\{ CONF.tempos.esquenta }, false)
         }
-        spawn tela.Pisca("AQUECIMENTO")      ;; in the middle, after the pre-game
+    }
+    val inicio = G.now          ;; the serve, or the CTRL-S of the pre-game
+    val func resta () {
+        esquenta_resta(inicio)
+    }
 
-        val inicio = G.now
-        set resta = \{ esquenta_resta(inicio) }
-        spawn tela.Relogio(resta, false)
-        som(:saque)
-        pin leitor = spawn (if G.radar != nil => Leitor.Radar => Leitor.Teclado)()
-        spawn tela.Ultimos(golpes)
-        spawn {
-            await :quadro -> filter \{ resta() <= CONF.tempos.aviso }
-            som(:aviso)
-        }
+    ;; or after the serve
+    if ok {
+        watching :comando &[key='s'] {
+            spawn tela.Pisca("AQUECIMENTO")      ;; in the middle, after the pre-game
+            spawn tela.Relogio(resta, false)
+            som(:saque)
+            pin leitor = spawn (if G.radar != nil => Leitor.Radar => Leitor.Teclado)()
+            spawn tela.Ultimos(golpes)
+            spawn {
+                await :quadro -> filter \{ resta() <= CONF.tempos.aviso }
+                som(:aviso)
+            }
 
-        val func golpe_e (g) {
-            vector.insert(golpes, [t=g.t, jog=g.jog, kmh=g.kmh])
-            som_golpe(g.kmh)
-        }
-        watching :quadro -> filter \{ resta() <= 0 } {
-            val g = await :golpe -> filter \{ it.kmh >= CONF.radar.saque }    ;; the serve
-            golpe_e(g)
-            loop h on :golpe {
-                golpe_e(h)
+            val func golpe_e (g) {
+                vector.insert(golpes, [t=g.t, jog=g.jog, kmh=g.kmh])
+                som_golpe(g.kmh)
+            }
+            watching :quadro -> filter \{ resta() <= 0 } {
+                val g = await :golpe -> filter \{ it.kmh >= CONF.radar.saque }    ;; the serve
+                golpe_e(g)
+                loop h on :golpe {
+                    golpe_e(h)
+                }
             }
         }
     }
