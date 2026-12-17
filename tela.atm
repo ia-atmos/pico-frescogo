@@ -225,9 +225,7 @@ task Inv () {
 task Centro () {
     context <:tela> C.meio {
         loop on :tela {
-            if G.radar != nil {
-                poe(IMG.radar.sim, (if CONF.radar.lado == 0 => 0.03 => 0.97), 0.5, 0.25)
-            }
+            poe(IMG.radar.sim, (if CONF.radar.lado == 0 => 0.03 => 0.97), 0.5, 0.25)
         }
     }
 }

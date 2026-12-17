@@ -288,6 +288,7 @@ pin Leitor = []
 
 ;; The radar: one reading per frame.
 task Leitor.Radar (_) {
+    radar.radar_clear()         ;; nothing of before this reader
     loop on :radar.vez {
         val r = radar.radar()
         if r != :silencio {
@@ -336,9 +337,6 @@ task Sequencia (j, tecla) {
     val crono = vector.insert(j.cronos, [arbitro=false])
     spawn tela.Ultimos(seq)
     som(:saque)
-    if G.radar != nil {
-        radar.radar_clear()
-    }
 
     ;; the reader of the hits, while the sequence goes on
     val ultimo = [t=nil, jog=nil]
@@ -551,9 +549,6 @@ task Esquenta () {
         set resta = \{ esquenta_resta(inicio) }
         spawn tela.Relogio(resta, false)
         som(:saque)
-        if G.radar != nil {
-            radar.radar_clear()
-        }
         val ultimo = [t=nil, jog=nil]
         pin leitor = spawn (if G.radar != nil => Leitor.Radar => Leitor.Teclado)(ultimo)
         spawn tela.Ultimos(golpes)
@@ -645,7 +640,7 @@ do {
 spawn tela.Logo(tela.C.logo1, tela.IMG.logos@0)
 spawn tela.Logo(tela.C.logo2, tela.IMG.logos@1)
 spawn tela.Rotulos(NOMES)        ;; the names
-spawn tela.Centro()
+pin centro = if G.radar != nil => spawn tela.Centro() => nil     ;; the radar, in green
 spawn tela.Versao()
 spawn Automatico()
 spawn tela.Grade()               ;; over all
@@ -655,15 +650,12 @@ spawn tela.Grade()               ;; over all
 spawn {
     stage :key {
         spawn Teclas([])        ;; the commands of the referee
-        var modo = :apresentacao
+        var modo = Apresentacao                 ;; the next one to run
         loop {
             val _, e = watching :comando -> filter \{ is.in(it.key, ['r', 'e']) } {
-                match modo {
-                    :apresentacao => await Apresentacao()
-                    :esquenta     => await Esquenta()
-                }
+                await modo()
             }
-            set modo = if e.key == 'e' => :esquenta => :apresentacao
+            set modo = if e.key == 'e' => Esquenta => Apresentacao
         }
     }
 }
