@@ -309,7 +309,7 @@ task Leitor.Radar () {
 ;; The arrows, with no radar: LEFT and RIGHT are the hits of the athlete at
 ;; each side. The speed of a hit is only known at the next one, from the
 ;; distance between the athletes (`manual`): a hit is emitted at the next
-;; one, and the hit that waits for the next one is `pub`, for who spawned
+;; one, and the hit that waits for the next one is `task.pendente`, for who spawned
 ;; the reader (the last one of a sequence). The arrow of a hit is on the
 ;; screen at once.
 task Leitor.Teclado () {
@@ -320,13 +320,14 @@ task Leitor.Teclado () {
         [t=G.now, jog=(if e.key == :Arrow.Left => G.zer => G.one)]
     }
     val setas_k = \{ (!it.ctrl) && is.in(it.key, [:Arrow.Left, :Arrow.Right]) }
-    set pub = seta(await :key.dn -> filter setas_k)        ;; the first hit
+    set task.pendente = seta(await :key.dn -> filter setas_k)     ;; the first hit
     loop e on :key.dn -> filter setas_k {
         val g   = seta(e)
-        val dt  = g.t - pub.t
+        val p   = task.pendente
+        val dt  = g.t - p.t
         val kmh = if dt <= 0 => CONF.manual.maxima => min(CONF.manual.maxima, 36 * CONF.manual.distancia // dt)
-        emit @:parent :golpe [t=pub.t, jog=pub.jog, kmh=kmh]
-        set pub = g
+        emit @:parent :golpe [t=p.t, jog=p.jog, kmh=kmh]
+        set task.pendente = g
     }
 }
 
@@ -425,7 +426,7 @@ task Sequencia (j, tecla) {
 
     ;; the last hit of the arrows, which has no speed: it ends the time of
     ;; the sequence, and does not count, as the last hit of any sequence
-    val p = leitor.pub
+    val p = leitor.pendente
     if (fim != :desfeita) && (crono.t != nil) && (p != nil) {
         golpe(seq, [t=p.t, jog=p.jog, kmh=0])
     }
