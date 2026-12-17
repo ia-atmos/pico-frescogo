@@ -42,3 +42,15 @@ keeps the flow identical; the window of readings, `leituras`.
 `j` (the record of a presentation), `NOMES`, `recorde`, `SOM`, `CONF`,
 `crono.t` and `crono.arbitro` (part
 of the report).
+
+## Polling, removed (PORTS.md section 7)
+
+| Condition checked at each frame | Commit | Now |
+|---|---|---|
+| the warning and the end of the warm-up; the rest that runs out in a serve | 8f76817 | awaits of time from the serve |
+| the end of the time (Saque, Sequencia); the rest that ran out; the warning of the 30 seconds | d68d072 | an event, `:placar`, emitted by what changes the score; `:seq.placar` within a sequence |
+| the event `:quadro` | d68d072 | gone: no one awaited it |
+
+The goldens moved by one frame where a warning or the end now comes at the
+instant of its cause (06-quedas in 2f0873d; 03-tempo, 06-quedas and
+08-radar-auto in f52cee0, which made 08-radar-auto pass again).
