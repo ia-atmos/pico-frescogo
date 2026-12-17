@@ -23,13 +23,13 @@ the arrays of the radar filter, and the computed totals.
 | `ultimo` [t, jog], shared by `Leitor.Teclado` and `Sequencia` | 27b7859 | the reader is a sequence: the first hit is its first line, and the hit that waits for the next arrow is its `pub` |
 | `var resta` (the function of the warm-up's clock) | ce08658 | one `watching` per phase; `inicio` is the serve, or the CTRL-S of the pre-game |
 | `R.proximo`, `R.kmh` (the radar filter) | bf58967, fc3d7be, 2d103d6 | `radar.Filtro`, one task for the program, muted with no reader; whether a silence is logged is the place in the code (`Fala`); the flow of the radar is identical |
+| `var saque` (the serve key may still be held) | e8df442 | pico does not repeat a key held (env-pico eeaf49d5, atmos#226): the referee's second CTRL-UP is always a new press |
 | `G.radar` read to clear the radar and to draw it | dbc0654 | `Leitor.Radar` clears it when it starts; `Centro` is spawned only with a radar |
 
 ## Left
 
 | Variable | Where | What would remove it | Status |
 |---|---|---|---|
-| `var saque` | `Jogo` | a command once per press, if key events told a repeat from a press (38dc43d tried it with an `await :key.up` in `Teclas`, and broke 10-crono: the held key of the serve is taken by the pre-game's `Teclas`, and its repeats reach the global one; reverted in 4bfcd7e) | kept (the author, 2026-12-17: "2"): it tells the next sequence that the key of its serve may still be held |
 | `G.radar` read to choose the reader and the pre-game warning | `Sequencia`, `Esquenta`, `PreJogo` | the reader chosen once at the start | a resource fixed at the start, not a state; kept |
 | `G.zer`, `G.one` | the sides | data: which athlete is on each side | kept (data) |
 
