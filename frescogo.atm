@@ -651,7 +651,9 @@ spawn tela.Logo(tela.C.logo1, tela.IMG.logos@0)
 spawn tela.Logo(tela.C.logo2, tela.IMG.logos@1)
 spawn tela.Rotulos(NOMES)        ;; the names
 pin centro = if G.radar != nil => spawn tela.Centro() => nil     ;; the radar, in green
-pin filtro = if G.radar != nil => spawn @RADAR radar.Filtro() => nil
+if G.radar != nil {
+    spawn @RADAR radar.Filtro()             ;; lives in its pool, not in the `if`
+}
 loop f in RADAR {
     mute f(true)                ;; until a reader
 }
