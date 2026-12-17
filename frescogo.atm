@@ -670,14 +670,24 @@ spawn {
 
 ;; The commands that are valid at any moment.
 spawn {
-    loop e on :comando -> filter \{ is.in(it.key, ['i', 'q']) } {
-        if e.key == 'q' {
-            pico.quit()
-        } else {                                        ;; the athletes change sides
-            set G.inv = !G.inv
-            set G.zer = 1 - G.zer
-            set G.one = 1 - G.one
+    await :comando &[key='q']
+    pico.quit()
+}
+
+;; CTRL-I: the athletes change sides; while they are changed, `inv` shows it,
+;; and CTRL-I again changes them back.
+spawn {
+    val func troca () {
+        set G.zer = 1 - G.zer
+        set G.one = 1 - G.one
+    }
+    loop {
+        await :comando &[key='i']
+        troca()
+        watching :comando &[key='i'] {
+            await tela.Inv()
         }
+        troca()
     }
 }
 

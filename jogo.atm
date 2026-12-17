@@ -16,7 +16,6 @@ pin CONF = []
 pin G = [
     now    = 0,         ;; the time, in milliseconds
     radar  = nil,       ;; the serial line of the radar, or nil
-    inv    = false,     ;; the athletes changed sides
     zer    = 0,         ;; the side of the first athlete
     one    = 1,         ;; the side of the second one
 ]

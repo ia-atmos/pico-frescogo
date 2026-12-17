@@ -212,6 +212,15 @@ task Versao () {
     }
 }
 
+;; The athletes are on the other sides (CTRL-I), under the version.
+task Inv () {
+    context <:tela> C.total {
+        loop on :tela {
+            texto("inv", 0.03, 0.07, 0.04, VERMELHO, :NW)
+        }
+    }
+}
+
 ;; The radar at its side of the middle, in green, if there is one.
 task Centro () {
     context <:tela> C.meio {
@@ -453,7 +462,7 @@ task Pisca (txt) {
 
 [
     C = C, IMG = IMG, desenha = desenha,
-    Grade = Grade, Logo = Logo, Rotulos = Rotulos, Digita = Digita, Versao = Versao, Centro = Centro,
+    Grade = Grade, Logo = Logo, Rotulos = Rotulos, Digita = Digita, Versao = Versao, Inv = Inv, Centro = Centro,
     Luz = Luz, Relogio = Relogio, Recorde = Recorde, Ultimos = Ultimos, Seta = Seta,
     Descanso = Descanso, Quedas = Quedas, Pontos = Pontos,
     Aviso = Aviso, SemRadar = SemRadar, Pisca = Pisca,
