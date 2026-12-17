@@ -191,7 +191,7 @@ task Nome (idx) {
 
 ;; THE COMMANDS: the keys with CTRL. An arrow counts at once, and so do the
 ;; keys of `livres`; any other key only when it is held for
-;; `tempos.segurar` seconds, and only once while it is held. Each command is
+;; `tempos.segurar` seconds. Each counts once per press, however long held. Each command is
 ;; emitted to every task as `:comando [key=]`.
 task Teclas (livres) {
     val setas = [:Arrow.Up, :Arrow.Down, :Arrow.Left, :Arrow.Right]
@@ -199,6 +199,7 @@ task Teclas (livres) {
         val k = e.key || e.char                     ;; a tag, or a lowercase byte
         if is.in(k, setas) || is.in(k, livres) {
             emit @:global :comando [key=k]
+            await :key.up                   ;; once per press: a key held repeats
         } else {
             val segurar = CONF.tempos.segurar * 1s
             val ok = watching :key.up {         ;; a key released cancels it
@@ -323,10 +324,9 @@ task Leitor.Teclado (ultimo) {
 
 ;; A sequence, from the serve on. Evaluates to how it ended: `:queda` (the
 ;; ball fell), `:tempo` (the time is over), or `:desfeita` (the referee
-;; undid the serve). `tecla` if the referee served (CTRL-UP), and not the
-;; automatic mode. Each frame, while it goes on, is also `:seq.quadro`, for
+;; undid the serve). Each frame, while it goes on, is also `:seq.quadro`, for
 ;; the warnings of the presentation.
-task Sequencia (j, tecla) {
+task Sequencia (j) {
     val saque = G.now
     spawn {
         loop on :quadro {
@@ -352,15 +352,12 @@ task Sequencia (j, tecla) {
     } with {
         ;; THE SERVE: until the first hit, which the radar only takes with
         ;; the speed of a serve, or until the referee starts the clock in
-        ;; spite of the radar (CTRL-UP again, once the key of the serve was
-        ;; released: a key held repeats); before it, the referee may undo
+        ;; spite of the radar (CTRL-UP again: a new press, since a command
+        ;; comes once per press); before it, the referee may undo
         val g = par :any {
             await :comando &[key=:Backspace]
             :desfeita
         } with {
-            if tecla {
-                await :key.up &[key=:Arrow.Up]
-            }
             await :comando &[key=:Arrow.Up]
             :arbitro
         } with {
@@ -422,9 +419,8 @@ task Sequencia (j, tecla) {
 task Jogo (j, regioes) {
     par :any { await PreJogo() } with { await Parado(j) }
     spawn @regioes tela.Quedas(j)     ;; in the middle, after the pre-game
-    var saque = :tecla
     loop {
-        val fim = await Sequencia(j, saque == :tecla)
+        val fim = await Sequencia(j)
         until fim == :tempo
 
         if fim == :queda {
@@ -438,7 +434,7 @@ task Jogo (j, regioes) {
         }
 
         ;; after a fall, the automatic mode serves by itself
-        set saque = par :any { await Saque(j, fim == :queda) } with { await Parado(j) }
+        val saque = par :any { await Saque(j, fim == :queda) } with { await Parado(j) }
         until saque == nil
     }
 }
