@@ -8,6 +8,8 @@ val posix = import "../env-posix/posix.atm"
 ;; the bytes that arrive, and its end is an error.
 
 ```:prelude.c
+// Class of this C (PORTS.md, section 6): binding of a C library (POSIX
+// termios), until env-posix has the serial line.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
