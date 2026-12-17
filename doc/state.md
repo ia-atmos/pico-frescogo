@@ -21,6 +21,8 @@ the arrays of the radar filter, and the computed totals.
 | `G.inv` (written, never read) | 069c727 | CTRL-I is a loop: `tela.Inv` lives while the sides are changed |
 | `var modo` + `match` (presentation or warm-up) | dbc0654 | the variable holds the next task to run, `await modo()` |
 | `ultimo` [t, jog], shared by `Leitor.Teclado` and `Sequencia` | 27b7859 | the reader is a sequence: the first hit is its first line, and the hit that waits for the next arrow is its `pub` |
+| `var resta` (the function of the warm-up's clock) | ce08658 | one `watching` per phase; `inicio` is the serve, or the CTRL-S of the pre-game |
+| `R.proximo`, `R.kmh` (the radar filter) | bf58967, fc3d7be, 2d103d6 | `radar.Filtro`, one task for the program, muted with no reader; whether a silence is logged is the place in the code (`Fala`); the flow of the radar is identical |
 | `G.radar` read to clear the radar and to draw it | dbc0654 | `Leitor.Radar` clears it when it starts; `Centro` is spawned only with a radar |
 
 ## Left
@@ -28,13 +30,15 @@ the arrays of the radar filter, and the computed totals.
 | Variable | Where | What would remove it | Status |
 |---|---|---|---|
 | `var saque` | `Jogo` | a command once per press, if key events told a repeat from a press (38dc43d tried it with an `await :key.up` in `Teclas`, and broke 10-crono: the held key of the serve is taken by the pre-game's `Teclas`, and its repeats reach the global one; reverted in 4bfcd7e) | kept (the author, 2026-12-17: "2"): it tells the next sequence that the key of its serve may still be held |
-| `R.proximo`, `R.t`, `R.kmh` | the radar filter, `radar.atm` | the filter as a task, the gap after a hit as a `watching` | asked to the author (timing may move) |
-| `var resta` | `Esquenta` | each phase gives the value of its clock when CTRL-S ends it | asked to the author |
 | `G.radar` read to choose the reader and the pre-game warning | `Sequencia`, `Esquenta`, `PreJogo` | the reader chosen once at the start | a resource fixed at the start, not a state; kept |
 | `G.zer`, `G.one` | the sides | data: which athlete is on each side | kept (data) |
 
 ## Data, not state
 
+The last hit in the radar filter, `ultimo` [t, proximo, kmh]: the gate
+compares the time of a reading with it, per frame as `radar_be`, which
+keeps the flow identical; the window of readings, `leituras`.
+
 `j` (the record of a presentation), `NOMES`, `recorde`, `SOM`, `CONF`,
-`R.leituras` (the window of readings), `crono.t` and `crono.arbitro` (part
+`crono.t` and `crono.arbitro` (part
 of the report).
