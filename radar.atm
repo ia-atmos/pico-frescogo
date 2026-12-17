@@ -105,7 +105,7 @@ func aceita (l, loga) {
 ;; not too soon after it, `oposi` for a hit of the side expected (the
 ;; other one), `igual` for any other. The others are answered as doubt, or
 ;; silence. One reading at each `:radar.vez`.
-task Filtro.Passa (leituras, ultimo) {
+task Passa (leituras, ultimo) {
     loop {
         await :radar.vez
         val l = le(leituras)
@@ -115,6 +115,17 @@ task Filtro.Passa (leituras, ultimo) {
                 responde(if l.vel == 0 => :silencio => :duvida)
             }
             else => return l
+        }
+    }
+}
+
+;; The readings that pass after a silence, until one with a speed.
+task Fala (leituras, ultimo) {
+    loop {
+        val b = await Passa(leituras, ultimo)
+        aceita(b, b.vel != 0)
+        if b.vel != 0 {
+            return b
         }
     }
 }
@@ -133,23 +144,13 @@ task Filtro () {
     loop {
         ;; the first reading that passes: logged with a speed, or as the
         ;; silence after a hit
-        val a = await Filtro.Passa(leituras, ultimo)
+        val a = await Passa(leituras, ultimo)
         aceita(a, (a.vel != 0) || (ultimo.kmh != 0))
         ;; after a silence, the next ones are not logged, until a speed
-        val h = if a.vel != 0 => a => await Filtro.Fala(leituras, ultimo)
+        val h = if a.vel != 0 => a => await Fala(leituras, ultimo)
         set ultimo = [t=G.now, proximo=(1 - h.dir), kmh=h.vel]
     }
 }
 
-;; The readings that pass after a silence, until one with a speed.
-task Filtro.Fala (leituras, ultimo) {
-    loop {
-        val b = await Filtro.Passa(leituras, ultimo)
-        aceita(b, b.vel != 0)
-        if b.vel != 0 {
-            return b
-        }
-    }
-}
 
 [Filtro=Filtro, radar_clear=radar_clear, radar_out=radar_out, RADAR_OUT=RADAR_OUT]
