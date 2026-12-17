@@ -2,11 +2,10 @@ import string, vector, iter, os, io, to, bit
 ;; The radar: the packets of the serial line, and the filter that turns
 ;; them into the hits (`radar_be` of the original, with the same behaviour).
 ;;
-;; `radar()` reads one packet, waiting for it, and evaluates to:
-;;      :silencio           nothing was detected
-;;      :duvida             a reading that the filter does not accept
-;;      :golpe [jog=, kmh=] a hit: the athlete (0=esq, 1=dir) and its speed,
-;;                          ready to be emitted
+;; `Filtro` reads one packet at each `:radar.vez`, waiting for it, and
+;; answers it: `:leitura` for a reading that is not silence, and
+;; `:golpe [t=, jog=, kmh=]` for a hit, the athlete (0=esq, 1=dir) and its
+;; speed.
 ;;
 ;; A packet has 23 bytes: 0x88, and then 22 characters, with the direction
 ;; in the bit 1 of the 8th one (0=the ball goes away from the radar, 1=it
@@ -29,22 +28,6 @@ func radar_clear () {
     serial.clear(G.radar)
 }
 
-;; The state of the filter, which lasts from a sequence to the next one.
-;; `dir` is 0 (goes away), 1 (comes), or -1 (none).
-pin R = [
-    ;; the last `radar.reps` readings, the oldest first: a hit needs all of
-    ;; them in the same direction
-    leituras = [],
-    ;; the last hit: the side that the next one is expected from (the other
-    ;; one), and its time
-    proximo  = -1,
-    t        = 0,
-    kmh      = 0,       ;; the speed of the last reading accepted, or 0
-]
-loop in CONF.radar.reps {
-    vector.insert(R.leituras, [kmh=0, dir=0])
-}
-
 ;;;
 75 km/h = 20.8 m/s
 20.8 m - 1000 ms
@@ -60,7 +43,12 @@ func seta (dir) {
     }
 }
 
-func radar () {
+;; One packet, in the window of the last `radar.reps` readings (the newest
+;; in, the oldest out): the reading [kmh=, dir=, vel=, nova=, agora=], with
+;; `vel` the highest speed of the window; or nil if the readings of the window
+;; are not all in the same direction (`dir` is 0, the ball goes away, 1, it
+;; comes, or -1, none).
+func le (leituras) {
     ;; about 40 to 50 packets per second (20 to 25 ms each)
     loop {
         until serial.byte(G.radar) == 0x88        ;; the first byte of a packet
@@ -75,43 +63,93 @@ func radar () {
         radar_out(to.stringf("%s %s %03d", agora, seta(dir), kmh))
     }
 
-    ;; the readings: the newest in, the oldest out
-    val nova = vector.insert(R.leituras, [kmh=kmh, dir=dir])
-    vector.remove(R.leituras, 0)
-
-    ;; a hit only when all the readings are in the same direction, with the
-    ;; highest of their speeds
-    if !(R.leituras -> iter.v -> all \{ it.dir == dir } -> run) {
-        return :duvida
+    val nova = vector.insert(leituras, [kmh=kmh, dir=dir])
+    vector.remove(leituras, 0)
+    if !(leituras -> iter.v -> all \{ it.dir == dir } -> run) {
+        return nil
     }
-    val vel = R.leituras -> iter.v -> map \{ it.kmh } -> iter.max -> run
+    val vel = leituras -> iter.v -> map \{ it.kmh } -> iter.max -> run
+    [kmh=kmh, dir=dir, vel=vel, nova=nova, agora=agora]
+}
 
-    ;; too soon after the last hit: `oposi` for a hit of the other side,
-    ;; which is expected; `igual` for one of the same side
-    val espera = if dir == R.proximo => CONF.radar.oposi => CONF.radar.igual
-    if G.now < (R.t + espera) {
-        return if vel == 0 => :silencio => :duvida
+;; What the filter answers for a reading, at once: `:leitura` if it is not
+;; silence, and the hit itself, `:golpe [t=, jog=, kmh=]`.
+func responde (r) {
+    if r != :silencio {
+        emit @:global :leitura
     }
-
-    if (vel != 0) || (R.kmh != 0) {
-        val msg = to.stringf(">>> %s %s %03d <<<", agora, seta(dir), vel)
-        radar_out(msg)
-        print(msg)
-    }
-
-    set R.kmh = vel
-    if vel != 0 {
-        set R.proximo = 1 - dir
-        set R.t       = G.now
-    }
-    set nova.dir = -1       ;; the next hit needs new readings
-
-    val v = (vel + 5) // 10     ;; rounded, in km/h
-    ifs {
-        v == 0 => :silencio
-        v == 1 => :duvida
-        else   => :golpe [jog=(if dir == 1 => (1 - CONF.radar.lado) => CONF.radar.lado), kmh=v]
+    if type(r) == :table {
+        set r.t = G.now
+        emit @:global r
     }
 }
 
-[radar=radar, radar_clear=radar_clear, radar_out=radar_out, RADAR_OUT=RADAR_OUT]
+;; A reading that passed: logged if `loga`, used up (the next hit needs new
+;; readings), and answered by its speed.
+func aceita (l, loga) {
+    if loga {
+        val msg = to.stringf(">>> %s %s %03d <<<", l.agora, seta(l.dir), l.vel)
+        radar_out(msg)
+        print(msg)
+    }
+    set l.nova.dir = -1
+    val v = (l.vel + 5) // 10     ;; rounded, in km/h
+    responde(ifs {
+        v == 0 => :silencio
+        v == 1 => :duvida
+        else   => :golpe [jog=(if l.dir == 1 => (1 - CONF.radar.lado) => CONF.radar.lado), kmh=v]
+    })
+}
+
+;; The next reading that passes, after the hit `ultimo` [t=, proximo=, kmh=]:
+;; not too soon after it, `oposi` for a hit of the side expected (the
+;; other one), `igual` for any other. The others are answered as doubt, or
+;; silence. One reading at each `:radar.vez`.
+task Filtro.Passa (leituras, ultimo) {
+    loop {
+        await :radar.vez
+        val l = le(leituras)
+        ifs {
+            l == nil => responde(:duvida)
+            G.now < (ultimo.t + (if l.dir == ultimo.proximo => CONF.radar.oposi => CONF.radar.igual)) => {
+                responde(if l.vel == 0 => :silencio => :duvida)
+            }
+            else => return l
+        }
+    }
+}
+
+;; THE FILTER of the radar (`radar_be` of the original, with the same
+;; behaviour): one task for the whole program, since the window and the last
+;; hit last from a sequence to the next one. It reads one packet at each
+;; `:radar.vez` while a reader lets it (`Leitor.Radar`, in `frescogo.atm`,
+;; which unmutes it), and keeps its place while it is muted.
+task Filtro () {
+    pin leituras = []
+    loop in CONF.radar.reps {
+        vector.insert(leituras, [kmh=0, dir=0])
+    }
+    var ultimo = [t=0, proximo=-1, kmh=0]     ;; the last hit: data of the gate
+    loop {
+        ;; the first reading that passes: logged with a speed, or as the
+        ;; silence after a hit
+        val a = await Filtro.Passa(leituras, ultimo)
+        aceita(a, (a.vel != 0) || (ultimo.kmh != 0))
+        ;; after a silence, the next ones are not logged, until a speed
+        val h = if a.vel != 0 => a => await Filtro.Fala(leituras, ultimo)
+        set ultimo = [t=G.now, proximo=(1 - h.dir), kmh=h.vel]
+    }
+}
+
+;; The readings that pass after a silence, until one with a speed.
+task Filtro.Fala (leituras, ultimo) {
+    loop {
+        val b = await Filtro.Passa(leituras, ultimo)
+        aceita(b, b.vel != 0)
+        if b.vel != 0 {
+            return b
+        }
+    }
+}
+
+[Filtro=Filtro, radar_clear=radar_clear, radar_out=radar_out, RADAR_OUT=RADAR_OUT]

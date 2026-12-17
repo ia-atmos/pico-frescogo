@@ -286,19 +286,22 @@ func golpe (seq, g) {
 ;; and the speed of a hit.
 pin Leitor = []
 
+;; The filter of the radar (`radar.Filtro`), one for the program if there is a
+;; radar, muted while no reader lets it read.
+pin RADAR = tasks()
+
 ;; The radar: one reading per frame.
 task Leitor.Radar () {
     radar.radar_clear()         ;; nothing of before this reader
-    loop on :radar.vez {
-        val r = radar.radar()
-        if r != :silencio {
-            emit @:global :leitura    ;; a reading that is not silence
-        }
-        if type(r) == :table {
-            set r.t = G.now
-            emit @:parent r
+    loop f in RADAR {           ;; the filter reads while this reader lives
+        mute f(false)
+    }
+    defer {
+        loop f in RADAR {
+            mute f(true)
         }
     }
+    await false
 }
 
 ;; The arrows, with no radar: LEFT and RIGHT are the hits of the athlete at
@@ -648,6 +651,10 @@ spawn tela.Logo(tela.C.logo1, tela.IMG.logos@0)
 spawn tela.Logo(tela.C.logo2, tela.IMG.logos@1)
 spawn tela.Rotulos(NOMES)        ;; the names
 pin centro = if G.radar != nil => spawn tela.Centro() => nil     ;; the radar, in green
+pin filtro = if G.radar != nil => spawn @RADAR radar.Filtro() => nil
+loop f in RADAR {
+    mute f(true)                ;; until a reader
+}
 spawn tela.Versao()
 spawn Automatico()
 spawn tela.Grade()               ;; over all
