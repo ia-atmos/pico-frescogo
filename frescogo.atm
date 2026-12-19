@@ -196,7 +196,7 @@ task Nome (idx) {
 ;; emitted to every task as `:comando [key=]`.
 task Teclas (livres) {
     val setas = [:Arrow.Up, :Arrow.Down, :Arrow.Left, :Arrow.Right]
-    loop e on :key.dn &[ctrl=true] -> filter \{ it.key !? :Ctrl } {     ;; CTRL itself is no command
+    loop e on :key.dn &[ctrl=true] until it.key !? :Ctrl {     ;; CTRL itself is no command
         val k = e.key || e.char                     ;; a tag, or a lowercase byte
         if is.in(k, setas) || is.in(k, livres) {
             emit @:global :comando [key=k]
@@ -226,7 +226,7 @@ task PreJogo () {
         spawn tela.Aviso("PRÉ-JOGO")
         pin ausente = if G.radar == nil => spawn tela.SemRadar() => nil
         loop {
-            val e = await :comando -> filter \{ is.in(it.key, [:Arrow.Up, '0', '1', '2']) }
+            val e = await :comando until is.in(it.key, [:Arrow.Up, '0', '1', '2'])
             until e.key == :Arrow.Up
             match e.key {
                 '1' => await Nome(0)
@@ -243,10 +243,10 @@ task PreJogo () {
 ;; CTRL-=, took the time that was left). Meanwhile, the referee may undo the
 ;; last sequence (CTRL-BACKSPACE).
 task Saque (j, queda) {
-    val ok, saque = watching :placar -> filter \{ jogo_restante(j) <= 0 } {
+    val ok, saque = watching :placar until jogo_restante(j) <= 0 {
         par :any {
             loop {
-                val e = await :comando -> filter \{ is.in(it.key, [:Arrow.Up, :Backspace]) }
+                val e = await :comando until is.in(it.key, [:Arrow.Up, :Backspace])
                 until e.key == :Arrow.Up
                 desfaz(j)                ;; CTRL-BACKSPACE
             }
@@ -339,7 +339,7 @@ task Fim (j) {
         await :comando &[key=:Arrow.Down]
         :queda
     } with {
-        await :placar -> filter \{ jogo_restante(j) <= 0 }
+        await :placar until jogo_restante(j) <= 0
         :tempo
     }
 }
@@ -381,7 +381,7 @@ task Sequencia (j) {
         await :comando &[key=:Arrow.Up]
         :arbitro
     } with {
-        await :golpe -> filter \{ it.kmh >= CONF.radar.saque }
+        await :golpe until it.kmh >= CONF.radar.saque
     } with {
         ;; the rest runs while the athletes serve
         val func resta () {
@@ -501,7 +501,7 @@ task Apresentacao () {
 
     ;; the falls that the referee adds (CTRL-=) or removes (CTRL--)
     spawn {
-        loop e on :comando -> filter \{ is.in(it.key, ['-', '=']) } {
+        loop e on :comando until is.in(it.key, ['-', '=']) {
             set j.manual = j.manual + (if e.key == '=' => 1 => -1)
             emit @:global :placar
         }
@@ -515,14 +515,14 @@ task Apresentacao () {
     ;; the rest that ran out, in a serve or after it
     spawn {
         loop {
-            await :seq.placar -> filter \{ jogo_restante(j) >  CONF.tempos.aviso }
-            await :seq.placar -> filter \{ jogo_restante(j) <= CONF.tempos.aviso }
+            await :seq.placar until jogo_restante(j) >  CONF.tempos.aviso
+            await :seq.placar until jogo_restante(j) <= CONF.tempos.aviso
             som(:aviso)
         }
     }
     spawn {
         par :any {
-            await :placar -> filter \{ descanso_resta(j, 0) < 0 }
+            await :placar until descanso_resta(j, 0) < 0
         } with {
             await :descanso.esgotado
         }
@@ -589,7 +589,7 @@ task Esquenta () {
             }
             val tempo = CONF.tempos.esquenta * 1s
             watching tempo {
-                val g = await :golpe -> filter \{ it.kmh >= CONF.radar.saque }    ;; the serve
+                val g = await :golpe until it.kmh >= CONF.radar.saque    ;; the serve
                 golpe_e(g)
                 loop h on :golpe {
                     golpe_e(h)

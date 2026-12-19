@@ -1,4 +1,4 @@
-import string, vector, iter, io, to, is
+import string, vector, iter, io, to
 ;; The test of the score: reads a script of `oracle/` from the standard
 ;; input, and prints what the oracle prints (see `oracle/README.md`).
 ;;
@@ -24,7 +24,8 @@ val CAMPOS = [
     lado_radar = [:radar, :lado],
 ]
 func conf (key, v) {
-    val c = CAMPOS@(to.tag(key, :name))
+    val k = to.tag(key, :name)
+    val c = CAMPOS@k
     if c == nil {
         throw "conf : invalid key : " ++ key
     }
@@ -32,14 +33,14 @@ func conf (key, v) {
     loop i in (#c - 1) {
         set t = t@(c@i)
     }
-    set t@(c@(#c-1)) = if is.deep(key, "lado_radar") => (to.number(v) - 1) => to.number(v)
+    set t@(c@(#c-1)) = if k == :lado_radar => (to.number(v) - 1) => to.number(v)
 }
 
 ;; The states, as the original names them (`G.estado` and `ESTADO_JOGANDO`):
 ;; the port only needs to know if the clock runs, between the hits.
 var corre = false
 func estado (e, seq) {
-    set corre = is.deep(e, "jogando") && is.deep(seq, "jogando")
+    set corre = (to.tag(e, :name) == :jogando) && (to.tag(seq, :name) == :jogando)
 }
 
 func atleta (i) {
@@ -66,7 +67,7 @@ loop {
     }
     match to.tag(w@0, :name) {
         :conf       => conf(w@1, w@2)
-        :radar      => set G.radar = if is.deep(w@1, "1") => true => nil
+        :radar      => set G.radar = if (w@1 ?? ("1")) => true => nil
         :inicio     => set j.inicio = to.number(w@1)
         :estado     => {
             set jogando = w@2 || jogando
