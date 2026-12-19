@@ -641,7 +641,7 @@ task Automatico () {
 
 ;; The radar: the port of the configuration, or the last one of the system.
 do {
-    val porta = os.getenv("FRESCOGO_SERIAL") || (if CONF.radar.serial ?? ("") => serial.last() => CONF.radar.serial)
+    val porta = os.getenv("FRESCOGO_SERIAL") || (if #CONF.radar.serial == 0 => serial.last() => CONF.radar.serial)
     if porta != nil {
         set G.radar = serial.open(porta)
     }
