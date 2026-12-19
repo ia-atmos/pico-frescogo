@@ -331,10 +331,23 @@ task Leitor.Teclado () {
     }
 }
 
+;; The end of a sequence that the referee or the clock decides, in any of its
+;; phases: `:queda` (CTRL-DOWN, the ball fell), or `:tempo` (the time is over).
+task Fim (j) {
+    par :any {
+        await :comando &[key=:Arrow.Down]
+        :queda
+    } with {
+        await :placar -> filter \{ jogo_restante(j) <= 0 }
+        :tempo
+    }
+}
+
 ;; A sequence, from the serve on. Evaluates to how it ended: `:queda` (the
 ;; ball fell), `:tempo` (the time is over), or `:desfeita` (the referee
 ;; undid the serve). While it goes on, each change of the score (`:placar`, and
 ;; its start) is also `:seq.placar`, for the warnings of the presentation.
+;; Its phases, `saque` and `golpes`, are in `doc/sequencia-labels.md`.
 task Sequencia (j) {
     val saque = G.now
     spawn {
@@ -351,79 +364,74 @@ task Sequencia (j) {
     ;; the reader of the hits, while the sequence goes on
     pin leitor = spawn (if G.radar != nil => Leitor.Radar => Leitor.Teclado)()
 
-    val fim = par :any {
-        ;; the referee marks the fall
-        await :comando &[key=:Arrow.Down]
-        :queda
+    ;; THE SERVE: until the first hit, which the radar only takes with the
+    ;; speed of a serve, or until the referee starts the clock in spite of the
+    ;; radar (CTRL-UP again: a new press, since a key held does not repeat in
+    ;; pico); before it, the referee may undo
+    val g = par :any {                  ;; the phase `saque`
+        val f = await Fim(j)
+        return f                        ;; before the clock: no last hit
     } with {
-        await :placar -> filter \{ jogo_restante(j) <= 0 }
-        :tempo
+        await :comando &[key=:Backspace]
+        remove_seq(j)                   ;; this sequence, and the one before it
+        desfaz(j)
+        return :desfeita
     } with {
-        ;; THE SERVE: until the first hit, which the radar only takes with
-        ;; the speed of a serve, or until the referee starts the clock in
-        ;; spite of the radar (CTRL-UP again: a new press, since a key held
-        ;; does not repeat in pico); before it, the referee may undo
-        val g = par :any {
-            await :comando &[key=:Backspace]
-            :desfeita
-        } with {
-            await :comando &[key=:Arrow.Up]
-            :arbitro
-        } with {
-            await :golpe -> filter \{ it.kmh >= CONF.radar.saque }
-        } with {
-            ;; the rest runs while the athletes serve
-            val func resta () {
-                descanso_resta(j, descanso_espera(saque, G.now))
-            }
-            spawn {
-                ;; the rest runs out when the serve takes, beyond its 5
-                ;; seconds, what is left of it, and one second more
-                val falta = (CONF.tempos.saque * 1000) +
-                            (((CONF.tempos.descanso + 1) * 1000) - j.descanso)
-                val t = max(0, falta) * 1ms
-                await t
-                emit @:global :descanso.esgotado
-            }
-            await Tempos(\{ jogo_restante(j) }, resta)
+        await :comando &[key=:Arrow.Up]
+        :arbitro
+    } with {
+        await :golpe -> filter \{ it.kmh >= CONF.radar.saque }
+    } with {
+        ;; the rest runs while the athletes serve
+        val func resta () {
+            descanso_resta(j, descanso_espera(saque, G.now))
         }
-        if g == :desfeita {
-            remove_seq(j)              ;; this sequence, and the one before it
-            desfaz(j)
-            :desfeita
-        } else {
-            ;; what the serve took beyond 5 seconds comes out of the rest
-            set crono.t = if g == :arbitro => G.now => g.t
-            set j.descanso = j.descanso + descanso_espera(saque, crono.t)
-            emit @:global :placar
-            if g == :arbitro {
-                som(:arbitro)
-                set crono.arbitro = true
-                emit @:global :leitura        ;; the silence counts from here
-            } else {
-                golpe(seq, g)
-            }
+        spawn {
+            ;; the rest runs out when the serve takes, beyond its 5
+            ;; seconds, what is left of it, and one second more
+            val falta = (CONF.tempos.saque * 1000) +
+                        (((CONF.tempos.descanso + 1) * 1000) - j.descanso)
+            val t = max(0, falta) * 1ms
+            await t
+            emit @:global :descanso.esgotado
+        }
+        await Tempos(\{ jogo_restante(j) }, resta)
+    }
 
-            ;; THE HITS, until the fall
-            par :any {
-                loop h on :golpe {
-                    golpe(seq, h)
-                }
-            } with {
-                ;; the automatic mode: 3.5 seconds with no reading
-                await :auto.queda
-                :queda
-            } with {
-                ;; the clock runs between the hits
-                await Tempos(\{ max(0, jogo_restante(j) - jogo_corrido(j)) }, \{ descanso_resta(j, 0) })
+    ;; THE HITS, until the fall
+    val fim = par :any {                ;; the phase `golpes`
+        await Fim(j)
+    } with {
+        ;; what the serve took beyond 5 seconds comes out of the rest
+        set crono.t = if g == :arbitro => G.now => g.t
+        set j.descanso = j.descanso + descanso_espera(saque, crono.t)
+        emit @:global :placar
+        if g == :arbitro {
+            som(:arbitro)
+            set crono.arbitro = true
+            emit @:global :leitura        ;; the silence counts from here
+        } else {
+            golpe(seq, g)
+        }
+
+        par :any {
+            loop h on :golpe {
+                golpe(seq, h)
             }
+        } with {
+            ;; the automatic mode: 3.5 seconds with no reading
+            await :auto.queda
+            :queda
+        } with {
+            ;; the clock runs between the hits
+            await Tempos(\{ max(0, jogo_restante(j) - jogo_corrido(j)) }, \{ descanso_resta(j, 0) })
         }
     }
 
     ;; the last hit of the arrows, which has no speed: it ends the time of
     ;; the sequence, and does not count, as the last hit of any sequence
     val p = leitor.pendente
-    if (fim != :desfeita) && (crono.t != nil) && (p != nil) {
+    if p != nil {
         golpe(seq, [t=p.t, jog=p.jog, kmh=0])
     }
     fim
@@ -675,12 +683,23 @@ spawn tela.Grade()               ;; over all
 spawn {
     stage :key {
         spawn Teclas([])        ;; the commands of the referee
-        var modo = Apresentacao                 ;; the next one to run
-        loop {
-            val _, e = watching :comando -> filter \{ is.in(it.key, ['r', 'e']) } {
-                await modo()
+        loop {                  ;; see `doc/modo-labels.md`
+            ::apresentacao::
+            watching :comando &[key='e'] {
+                loop {
+                    watching :comando &[key='r'] {
+                        await Apresentacao()
+                    }
+                }
             }
-            set modo = if e.key == 'e' => Esquenta => Apresentacao
+            ::esquenta::
+            watching :comando &[key='r'] {
+                loop {
+                    watching :comando &[key='e'] {
+                        await Esquenta()
+                    }
+                }
+            }
         }
     }
 }
