@@ -196,7 +196,7 @@ task Nome (idx) {
 ;; emitted to every task as `:comando [key=]`.
 task Teclas (livres) {
     val setas = [:Arrow.Up, :Arrow.Down, :Arrow.Left, :Arrow.Right]
-    loop e on :key.dn -> filter \{ it.ctrl && (it.key !? :Ctrl) } {     ;; CTRL itself is no command
+    loop e on :key.dn &[ctrl=true] -> filter \{ it.key !? :Ctrl } {     ;; CTRL itself is no command
         val k = e.key || e.char                     ;; a tag, or a lowercase byte
         if is.in(k, setas) || is.in(k, livres) {
             emit @:global :comando [key=k]
@@ -319,9 +319,10 @@ task Leitor.Teclado () {
         emit @:global :leitura
         [t=G.now, jog=(if e.key == :Arrow.Left => G.zer => G.one)]
     }
-    val setas_k = \{ (!it.ctrl) && is.in(it.key, [:Arrow.Left, :Arrow.Right]) }
-    set pub.pendente = seta(await :key.dn -> filter setas_k)     ;; the first hit
-    loop e on :key.dn -> filter setas_k {
+    val setas_k = \{ is.in(it.key, [:Arrow.Left, :Arrow.Right]) }
+    val e1 = await :key.dn &[ctrl=false] -> filter setas_k
+    set pub.pendente = seta(e1)     ;; the first hit
+    loop e on :key.dn &[ctrl=false] -> filter setas_k {
         val g   = seta(e)
         val p   = pub.pendente
         val dt  = g.t - p.t
