@@ -6,7 +6,7 @@ and `../env-posix` pointing to them. Update this file with each move.
 
 | Dependency | Commit | Since |
 |---|---|---|
-| lang | be8ed430 (branch `index`) | 2026-12-21, index step 2; master: 6484b0a8 |
+| lang | 81a8ec0d (branch `index`) | 2026-12-21, index step 2; master: 6484b0a8 |
 | env-pico | 61e746b4 (branch `index`) | 2026-12-21, idem; master: fa2b9bf6 |
 | env-posix | 9feadb7 | 2026-12-19 (`posix.atm` unchanged since) |
 
