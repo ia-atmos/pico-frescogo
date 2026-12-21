@@ -24,8 +24,8 @@ func larg (h) {
 
 ;; A box from its top left corner.
 func caixa (x, y, w, h, cor) {
-    pico.set.pencil [color=cor, shape=[style=:fill]]
-    pico.output.draw.rect ['%', x=x, y=y, w=w, h=h, anchor=:NW]
+    pico.set.pencil <- [color=cor, shape=[style=:fill]]
+    pico.output.draw.rect <- ['%', x=x, y=y, w=w, h=h, anchor=:NW]
 }
 
 ;; A horizontal line from x1 to x2, and a vertical one from y1 to y2, of
@@ -43,10 +43,10 @@ func traco_v (x, y1, y2, px, cor) {
 ;; border.
 func disco (x, y, d, cor, borda) {
     pin r = ['%', x=x, y=y, w=larg(d), h=d, anchor=:C]
-    pico.set.pencil [color=cor, shape=[style=:fill]]
+    pico.set.pencil <- [color=cor, shape=[style=:fill]]
     pico.output.draw.oval(r)
     if borda != nil {
-        pico.set.pencil [color=borda, shape=[style=:stroke]]
+        pico.set.pencil <- [color=borda, shape=[style=:stroke]]
         pico.output.draw.oval(r)
     }
 }
@@ -64,20 +64,20 @@ func linha (x1, y1, x2, y2, cor, peso) {
     val n  = math.sqrt(vx*vx + vy*vy)
     val nx = (-vy / n) * (p / 2)
     val ny = ( vx / n) * (p / 2)
-    pico.set.pencil [color=cor, shape=[style=:fill]]
-    pico.output.draw.poly [
+    pico.set.pencil <- [color=cor, shape=[style=:fill]]
+    pico.output.draw.poly <- [
         ['!', x=px1+nx, y=py1+ny], ['!', x=px2+nx, y=py2+ny],
         ['!', x=px2-nx, y=py2-ny], ['!', x=px1-nx, y=py1-ny],
     ]
-    pico.output.draw.oval ['!', x=px1, y=py1, w=p, h=p]
-    pico.output.draw.oval ['!', x=px2, y=py2, w=p, h=p]
+    pico.output.draw.oval <- ['!', x=px1, y=py1, w=p, h=p]
+    pico.output.draw.oval <- ['!', x=px2, y=py2, w=p, h=p]
 }
 
 ;; TEXT
 
 ;; The font of a layer (the pencil is of each layer).
 func fonte (path) {
-    pico.set.pencil [text=[font=path, smooth=true]]
+    pico.set.pencil <- [text=[font=path, smooth=true]]
 }
 
 ;; The width of a text of height `h`.
@@ -93,7 +93,7 @@ func texto (str, x, y, h, cor, onde) {
     if #s == 0 {
         return
     }
-    pico.set.pencil [color=cor]
+    pico.set.pencil <- [color=cor]
     pico.output.draw.text(s, ['%', x=x, y=y, h=h, anchor=onde])
 }
 
@@ -103,9 +103,9 @@ func texto (str, x, y, h, cor, onde) {
 ;; proportion of its width to its height.
 func figura (path, alpha) {
     val d = pico.get.image(path)
-    val l = pico.layer.image [path=path]
+    val l = pico.layer.image <- [path=path]
     val old = pico.set.layer(l)
-    pico.set.effect [alpha=alpha || 128]
+    pico.set.effect <- [alpha=alpha || 128]
     pico.set.layer(old)
     [layer=l, r=d.w/d.h]
 }
