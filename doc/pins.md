@@ -6,8 +6,8 @@ and `../env-posix` pointing to them. Update this file with each move.
 
 | Dependency | Commit | Since |
 |---|---|---|
-| lang | 6484b0a8 | 2026-12-20, pin alignment of all ports (atmos) |
-| env-pico | fa2b9bf6 | 2026-12-20, idem |
+| lang | be8ed430 (branch `index`) | 2026-12-21, index step 2; master: 6484b0a8 |
+| env-pico | 61e746b4 (branch `index`) | 2026-12-21, idem; master: fa2b9bf6 |
 | env-posix | 9feadb7 | 2026-12-19 (`posix.atm` unchanged since) |
 
 Results at these pins: suite 46/46 plain and ASAN, `make test-idioms`

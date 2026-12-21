@@ -81,11 +81,11 @@ val radar = import "radar.atm"
 pin SOM = [golpes=[]]
 loop k, arq in CONF.som {
     if arq ?? :bytes {
-        set SOM@k = pico.sound.load("data/snds/" ++ arq)
+        set SOM[k] = pico.sound.load("data/snds/" ++ arq)
     }
 }
 loop _, g in CONF.som.golpes {
-    vector.insert(SOM.golpes, pico.sound.load("data/snds/" ++ g@1))
+    vector.insert(SOM.golpes, pico.sound.load("data/snds/" ++ g[1]))
 }
 
 ;; Plays `snd`, the sound of the file `arq`.
@@ -96,7 +96,7 @@ func toca (arq, snd) {
 
 ;; The sound `nome` of `som`, as `som(:queda)`.
 func som (nome) {
-    toca(CONF.som@nome, SOM@nome)
+    toca(CONF.som[nome], SOM[nome])
 }
 
 ;; The sound of a hit, by its speed: none below `som.minima`.
@@ -105,8 +105,8 @@ func som_golpe (kmh) {
         return
     }
     loop i, g in CONF.som.golpes {
-        if kmh < g@0 {
-            toca(g@1, SOM.golpes@i)
+        if kmh < g[0] {
+            toca(g[1], SOM.golpes[i])
             break
         }
     }
@@ -172,7 +172,7 @@ func desfaz (j) {
 
 ;; A name, typed until ENTER.
 task Nome (idx) {
-    set NOMES@idx = ""
+    set NOMES[idx] = ""
     spawn tela.Digita(NOMES, idx)
     loop {
         val e = await :key.dn
@@ -180,11 +180,11 @@ task Nome (idx) {
         ifs {
             e.key == :Enter => break
             (e.key == :Backspace) && (!e.ctrl) => {
-                val nome = NOMES@idx
-                set NOMES@idx = if #nome <= 1 => "" => to.bytes(nome@(0, #nome-1))
+                val nome = NOMES[idx]
+                set NOMES[idx] = if #nome <= 1 => "" => to.bytes(nome[0, #nome-1])
             }
             c != nil => {
-                set NOMES@idx = NOMES@idx ++ c
+                set NOMES[idx] = NOMES[idx] ++ c
             }
         }
     }
@@ -474,7 +474,7 @@ func termina (j) {
 
     val ts = os.getenv("FRESCOGO_TS") || os.date("%Y_%m_%d_%H_%M_%S")     ;; as the original, from `year()`...
     posix.fs.mkdir(REL)             ;; nil if it exists
-    val nome = REL ++ "/frescogo-" ++ ts ++ "-" ++ NOMES@0 ++ "-" ++ NOMES@1
+    val nome = REL ++ "/frescogo-" ++ ts ++ "-" ++ NOMES[0] ++ "-" ++ NOMES[1]
 
     pico.output.screenshot(pico.layer.window, nome ++ "-placar.png")
 
@@ -665,8 +665,8 @@ do {
 ;; A presentation or a warm-up, one after the other: CTRL-R starts a new
 ;; presentation, and CTRL-E a warm-up, at any moment.
 ;; the regions of the screen that are always there
-spawn tela.Logo(tela.C.logo1, tela.IMG.logos@0)
-spawn tela.Logo(tela.C.logo2, tela.IMG.logos@1)
+spawn tela.Logo(tela.C.logo1, tela.IMG.logos[0])
+spawn tela.Logo(tela.C.logo2, tela.IMG.logos[1])
 spawn tela.Rotulos(NOMES)        ;; the names
 pin centro = if G.radar != nil => spawn tela.Centro() => nil     ;; the radar, in green
 if G.radar != nil {

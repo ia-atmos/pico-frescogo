@@ -66,7 +66,7 @@ val CINZA = cinza(150)
 val COL = [0, 4/11, 7/11, 1]
 val LIN = [0, 0.15, 0.30, 0.60, 1]
 func painel (c1, c2, l1, l2) {
-    ['%', x=COL@c1, y=LIN@l1, w=COL@c2-COL@c1, h=LIN@l2-LIN@l1, anchor=:NW]
+    ['%', x=COL[c1], y=LIN[l1], w=COL[c2]-COL[c1], h=LIN[l2]-LIN[l1], anchor=:NW]
 }
 pin P = [
     logo1   = pico.layer.empty <- [up=pico.layer.world, clear=true, target=painel(0, 1, 0, 1)],
@@ -95,7 +95,7 @@ loop k, l in P {
 ;; `context <:tela> C.<panel> {...}`.
 pin C = []
 loop k, l in P {
-    set C@k = pico.ctx.layer(l)
+    set C[k] = pico.ctx.layer(l)
 }
 
 pin IMG = [
@@ -125,12 +125,12 @@ func desenha () {
 task Grade () {
     context <:tela> C.grade {
         loop on :tela {
-            traco_h(COL@0, COL@1, LIN@1, 2, PRETO)    ;; over the names
-            traco_h(COL@2, COL@3, LIN@1, 2, PRETO)
-            traco_h(COL@0, COL@3, LIN@2, 2, PRETO)    ;; around the middle
-            traco_h(COL@0, COL@3, LIN@3, 2, PRETO)
-            traco_v(COL@1, LIN@1, LIN@2, 2, PRETO)    ;; at the sides of the names
-            traco_v(COL@2, LIN@1, LIN@2, 2, PRETO)
+            traco_h(COL[0], COL[1], LIN[1], 2, PRETO)    ;; over the names
+            traco_h(COL[2], COL[3], LIN[1], 2, PRETO)
+            traco_h(COL[0], COL[3], LIN[2], 2, PRETO)    ;; around the middle
+            traco_h(COL[0], COL[3], LIN[3], 2, PRETO)
+            traco_v(COL[1], LIN[1], LIN[2], 2, PRETO)    ;; at the sides of the names
+            traco_v(COL[2], LIN[1], LIN[2], 2, PRETO)
         }
     }
 }
@@ -155,7 +155,7 @@ task Rotulo (nomes, idx, digita) {
     val fim  = if digita => "_" => ""
     loop on :tela {
         context <:tela> (if idx == G.zer => C.nome1 => C.nome2) {
-            texto(nomes@idx ++ fim, 0.5, 0.5, 0.65, cor, :C)
+            texto(nomes[idx] ++ fim, 0.5, 0.5, 0.65, cor, :C)
         }
     }
 }
@@ -166,7 +166,7 @@ task Arbitro (nomes, digita) {
     val fim  = if digita => "_" => ""
     context <:tela> C.total {
         loop on :tela {
-            val nome = nomes@2 ++ fim
+            val nome = nomes[2] ++ fim
             texto(nome, 0.5, 0.03, 0.055, cor, :N)
             poe(IMG.apito, 0.5 - largura(nome, 0.055)/2 - 0.06, 0.055, 0.08)
         }
@@ -297,7 +297,7 @@ task Ultimos (golpes) {
         loop on :tela {
             var de = nil
             loop i in (1, 3) {
-                val golpe = golpes@(#golpes-i)
+                val golpe = golpes[#golpes-i]
                 if (golpe == nil) || (golpe.jog == de) {
                     skip            ;; the same athlete gave the last two hits
                 }
@@ -362,7 +362,7 @@ task Quedas (j) {
 ;; points. `esq` if the panel is at the left.
 func tela_atleta (j, esq, jog) {
     val as = jogo.jogo_atletas(j)
-    val a  = as@jog
+    val a  = as[jog]
     val m = if esq => 0.56 => 0.44             ;; the middle of the numbers
 
     val limite = jogo.conf_ataques(jog)
@@ -380,7 +380,7 @@ func tela_atleta (j, esq, jog) {
     texto("min", xr, 0.58, 0.04, CINZA, :C)
 
     ;; red while the balance cuts the points of the other athlete
-    val outro = (as@(1-jog)).pontos
+    val outro = (as[1-jog]).pontos
     val corta = (CONF.pontos.equilibrio.limite != 0) && (outro > (a.pontos*CONF.pontos.equilibrio.limite // 100))
     texto(a.pontos, m, 0.83, 0.17, (if corta => VERMELHO => PRETO), :C)
 
@@ -408,8 +408,8 @@ task Pontos (j) {
         loop on :tela {
             ;; how it is made: the points of each athlete, with the balance
             val ps = jogo.jogo_equ(jogo.jogo_atletas(j))
-            texto(ps@0 + ps@1, 0.5, 0.63, 0.37, BRANCO, :C)
-            texto(to.stringf("(%d + %d)", ps@0, ps@1), 0.5, 0.89, 0.04, CINZA, :C)
+            texto(ps[0] + ps[1], 0.5, 0.63, 0.37, BRANCO, :C)
+            texto(to.stringf("(%d + %d)", ps[0], ps[1]), 0.5, 0.89, 0.04, CINZA, :C)
         }
     }
 }

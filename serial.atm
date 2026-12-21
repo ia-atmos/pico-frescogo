@@ -82,8 +82,8 @@ val FAMILIAS = ["rfcomm", "ttyACM", "ttyAMA", "ttyO", "ttyS", "ttyUSB"]
 ;; and its number, or nil if it is no port (a family and digits).
 func porta (nome) {
     loop i, f in FAMILIAS {
-        if (#nome > #f) && (to.bytes(nome@(0, #f)) ?? f) {
-            val num = to.number(to.bytes(nome@(#f, #nome)))
+        if (#nome > #f) && (to.bytes(nome[0, #f]) ?? f) {
+            val num = to.number(to.bytes(nome[#f, #nome]))
             if num != nil {
                 return [ordem=i, num=num]
             }
